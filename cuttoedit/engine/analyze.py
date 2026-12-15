@@ -11,8 +11,8 @@ src, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
 dur = _dur(src)
 
 # cuts
-log = subprocess.run([FF, "-hide_banner", "-i", src, "-vf", "select='gt(scene,0.28)',showinfo", "-f", "null", "-"], capture_output=True, text=True).stderr
-cuts = [round(float(x), 2) for x in re.findall(r"pts_time:([\d.]+)", log)]
+from cuttoedit.engine.cuts import scene_cuts
+cuts = scene_cuts(src, .28, dur)
 bounds = [0.0] + cuts + [dur]; shots = np.diff(bounds)
 
 # speech pauses + loudness floor (music bed indicator)
