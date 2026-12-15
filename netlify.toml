@@ -31,3 +31,17 @@
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
     Content-Disposition = "attachment"
+
+# Download buttons always give the newest release: GitHub builds the files for every new version
+# (.github/workflows/release.yml) and these addresses forward to the latest ones.
+[[redirects]]
+  from = "/download/CutToEdit.mcpb"
+  to = "https://github.com/prashdev/Cut.To.Edit/releases/latest/download/CutToEdit.mcpb"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/download/CutToEdit-Installer.zip"
+  to = "https://github.com/prashdev/Cut.To.Edit/releases/latest/download/CutToEdit-Installer.zip"
+  status = 302
+  force = true
