@@ -97,16 +97,24 @@ def snap_to_beats(shots, bpm, on_beat_all=False):
             q = round(end / beat) * beat
             if abs(q - end) <= beat * .5 and q - t >= .25: end = q
         out.append(round(end - t, 3)); t = end
-    return out
+    fixed, carry = [], 0.0                              # never a zero or negative shot: fold it into the next one
+    for d in out:
+        d += carry; carry = 0.0
+        if d < 1 / 30: carry = d; continue
+        fixed.append(round(d, 3))
+    if carry and fixed: fixed[-1] = round(fixed[-1] + carry, 3)
+    return fixed
 
 
 def plan_slots(tl, scans, bpm=None, snap=False, length=None):
     """Fill each of the reel's shots with the best unused moment from the user's clips.
     Score = sharp + steady/active as the shot needs + face when the reel shows one + brightness, minus reuse."""
-    shots = [s for s in tl["shots"] if s["d"] >= .2]
+    shots = [s for s in tl["shots"] if s["d"] >= 1 / 30 - 1e-6]              # keep every shot, even 1-2 frame flashes
     if length:                                            # target length: scale the reel's rhythm to fit
         k = float(length) / max(1e-3, sum(s["d"] for s in shots)); shots = [{**s, "d": s["d"] * k} for s in shots]
     durs = snap_to_beats(shots, bpm, snap) if bpm else [s["d"] for s in shots]
+    if len(durs) < len(shots): shots = shots[:len(durs)]
+    assert all(d > 0 for d in durs), "shot lengths must be positive"
     for sc in scans:
         sc["score"] = _z(np.log1p(sc["sharp"])) - .6 * np.clip(np.abs(sc["bright"] - .5) * 4 - 1, 0, None)
         sc["used"] = []
@@ -183,7 +191,15 @@ def build_montage(slots, out, work, target=None, strength=.85, scans=None):
     """Cut every slot from its clip, colour-match it to the reel (and so to each other), add the camera move, join."""
     os.makedirs(work, exist_ok=True); parts = []
     stats = {sc["path"]: sc["colour"] for sc in (scans or [])}
+    acc = 0.0; nf = {}
+    for s in slots:                                        # frames from the running total, so cuts never drift
+        a0 = int(round(acc * 30)); acc += s["d"]; nf[s["i"]] = max(1, int(round(acc * 30)) - a0)
     for s in slots:
+        if s.get("black"):                                 # a black slot (e.g. Digicam Recap's black tail)
+            o = os.path.join(work, f"shot_{s['i']:03d}.mp4"); parts.append(o)
+            subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=1080x1920:r=30", "-frames:v", str(nf[s["i"]]),
+                            "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", o], check=True)
+            continue
         lut = None
         if target and s["clip"] in stats:
             lut = colour_lut(stats[s["clip"]], target, os.path.join(work, f"lut_{s['i']}.cube"), strength)
@@ -191,8 +207,8 @@ def build_montage(slots, out, work, target=None, strength=.85, scans=None):
         if lut: vf += f",lut3d=file='{lut.replace(os.sep, '/').replace(':', chr(92) + ':')}'"
         vf += _move_filter(s["move"], s["d"])
         o = os.path.join(work, f"shot_{s['i']:03d}.mp4"); parts.append(o)
-        subprocess.run([FF, "-v", "error", "-y", "-ss", f"{s['in']:.3f}", "-t", f"{s['d']:.3f}", "-i", s["clip"], "-an", "-vf", vf,
-                        "-frames:v", str(max(1, int(round(s["d"] * 30)))), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+        subprocess.run([FF, "-v", "error", "-y", "-ss", f"{s['in']:.3f}", "-t", f"{s['d'] + .1:.3f}", "-i", s["clip"], "-an", "-vf", vf,
+                        "-frames:v", str(nf[s["i"]]), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                         "-pix_fmt", "yuv420p", o], check=True)
     lst = os.path.join(work, "shots.txt")
     with open(lst, "w") as fh: fh.write("".join(f"file '{p.replace(os.sep, '/')}'\n" for p in parts))
@@ -211,11 +227,9 @@ def grade_clip(src, lut, out):
 
 def measure(video, rate=4.0):
     """Cuts and colour of a finished (or prepared) video, measured the same way as the reel."""
-    log = subprocess.run([FF, "-hide_banner", "-i", str(video), "-vf", "select='gt(scene,0.28)',showinfo", "-f", "null", "-"],
-                         capture_output=True, text=True).stderr
-    cuts = sorted(set(round(float(x), 2) for x in re.findall(r"pts_time:([\d.]+)", log)))
+    from cuttoedit.engine.cuts import scene_cuts
     sc = scan_clip(video, rate)
-    return {"dur": sc["dur"], "cuts": [c for k, c in enumerate(cuts) if k == 0 or c - cuts[k - 1] > .12], "colour": sc["colour"]}
+    return {"dur": sc["dur"], "cuts": scene_cuts(video, .28, sc["dur"]), "colour": sc["colour"]}
 
 
 def _lab_dist(a, b):
@@ -238,9 +252,12 @@ def closeness(tl, got, plan=None, mode="montage"):
     n_r, n_g = len(rc) + 1, len(gc) + 1
     parts["rhythm"] = round(100 * min(n_r, n_g) / max(n_r, n_g))
     # cut timing: each reel cut (as a share of the video) matched within 3% of the length
+    missed = extra = 0
     if len(rc):
         hit = [bool(len(gc)) and float(np.min(np.abs(gc - c))) < .03 for c in rc]; parts["cut_timing"] = round(100 * sum(hit) / len(hit))
-    else: parts["cut_timing"] = 100 if not len(gc) else 60
+        missed = len(hit) - sum(hit)
+        extra = sum(1 for c in gc if not len(rc) or float(np.min(np.abs(rc - c))) >= .03)
+    else: parts["cut_timing"] = 100 if not len(gc) else 60; extra = len(gc)
     # colour: Lab distance between the reel and the result (0 = identical; 30+ = clearly different)
     if tl.get("colour_target") and got.get("colour"):
         parts["colour"] = round(max(0, 100 - 1.6 * _lab_dist(tl["colour_target"], got["colour"])))
@@ -252,9 +269,11 @@ def closeness(tl, got, plan=None, mode="montage"):
         parts["text"] = round(max(0, 100 - abs(float(np.median(ys)) - ry) / 6))
     w = {"rhythm": .25, "cut_timing": .3, "colour": .25, "text": .2}
     tot = sum(w[k] for k in parts); score = round(sum(parts[k] * w[k] for k in parts) / tot)
+    if len(rc) >= 3: score = min(score, round(35 + .65 * parts["cut_timing"]))     # missing the reel's cuts can't score high
     fix = min(parts, key=parts.get)
     tips = {"rhythm": "not enough different moments in your clips to fill every shot - add a few more clips",
             "cut_timing": "some cuts drift from the reel's timing - usually because a clip was too short for its shot",
             "colour": "colours still differ from the reel - try colour_strength 1.0, or clips filmed in similar light",
             "text": "caption position or size differs from the reel - set captions y / size as the reel shows"}
-    return {"score": score, "parts": parts, "fix_first": None if parts[fix] >= 85 else tips[fix]}
+    return {"score": score, "parts": parts, "missed_cuts": missed, "extra_cuts": extra,
+            "fix_first": None if parts[fix] >= 85 else tips[fix]}
