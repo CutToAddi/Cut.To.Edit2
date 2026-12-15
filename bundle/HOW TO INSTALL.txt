@@ -1,0 +1,25 @@
+CUT TO EDIT - AI video editor for Claude
+=========================================
+Website: https://cuttoedit.netlify.app/
+Source, licence and help: https://github.com/prashdev/Cut.To.Edit
+
+INSTALL (Claude Desktop)
+  Windows: double-click CutToEdit.mcpb with Claude Desktop open, then click Install.
+  Mac:     right-click CutToEdit.mcpb > Open With > Claude (do NOT double-click; macOS would unzip it),
+           or open Claude > Settings > Extensions and drag the file in. Click Install.
+  Make sure the Cut To Edit switch is ON, then start a NEW chat.
+  The first time Claude uses it, choose "Allow always".
+
+USE IT
+  Say:  Edit my video with Cut To Edit
+  or:   Clone this reel   (paste an Instagram, TikTok or YouTube Shorts link, then name your clips)
+  Both are also in the + menu. Then answer a few quick questions: style, clips, storyboard, fonts,
+  brand colours, your own footage and extras. Your video is saved next to your original clip.
+
+UPDATES
+  Cut To Edit tells you in the chat when a new version is out. Say "update Cut To Edit", then quit and
+  reopen Claude Desktop. Your styles and projects are kept.
+
+FIRST RUN downloads about 700 MB (speech model, cut-out model, renderer), once.
+PRIVACY: your video never leaves your computer.
+LICENCE: free for personal and commercial videos; see LICENSE at the GitHub link above.
