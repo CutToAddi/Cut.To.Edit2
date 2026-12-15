@@ -1,0 +1,80 @@
+name: Publish release downloads
+
+# Whenever a new version reaches main (the version in pyproject.toml changes), build the Claude Desktop
+# extension (CutToEdit.mcpb) and the Mac installer zip, and publish them as a GitHub Release.
+# The website's download buttons always point at the newest release, so users get the latest version.
+on:
+  push:
+    branches: [main]
+    paths: ["pyproject.toml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: v
+        run: |
+          VER=$(python3 -c "import re;print(re.search(r'(?m)^version\s*=\s*\"([^\"]+)\"', open('pyproject.toml').read()).group(1))")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "exists=yes" >> "$GITHUB_OUTPUT"; else echo "exists=no" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        if: steps.v.outputs.exists == 'no'
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.exists == 'no'
+        with:
+          node-version: "20"
+
+      - name: Install build tools
+        if: steps.v.outputs.exists == 'no'
+        run: |
+          pip install --quiet "mcp>=2.3,<3" numpy opencv-python-headless imageio-ffmpeg
+          npm install --global --silent @anthropic-ai/mcpb
+
+      - name: Check versions match
+        if: steps.v.outputs.exists == 'no'
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          v = re.search(r'(?m)^version\s*=\s*"([^"]+)"', open("pyproject.toml").read()).group(1)
+          m = json.load(open("bundle/manifest.json"))["version"]
+          i = re.search(r'__version__\s*=\s*"([^"]+)"', open("cuttoedit/__init__.py").read()).group(1)
+          if not v == m == i: sys.exit(f"version mismatch: pyproject {v}, manifest {m}, __init__ {i}")
+          print("version", v)
+          PY
+
+      - name: Build the extension and the installer
+        if: steps.v.outputs.exists == 'no'
+        run: |
+          bash bundle/build.sh
+          mkdir -p out/CutToEdit
+          cp bundle/dist/CutToEdit.mcpb out/CutToEdit.mcpb
+          cp bundle/dist/CutToEdit.mcpb LICENSE "bundle/HOW TO INSTALL.txt" out/CutToEdit/
+          (cd out && zip -qr CutToEdit-Installer.zip CutToEdit)
+          ls -la out
+
+      - name: Publish the release
+        if: steps.v.outputs.exists == 'no'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ steps.v.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py "$VER" > notes.md
+          gh release create "v$VER" out/CutToEdit.mcpb out/CutToEdit-Installer.zip \
+            --title "Cut To Edit $VER" --notes-file notes.md --latest
