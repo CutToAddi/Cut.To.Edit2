@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0 (2026-12-16): Style Mixer
+- **Six exact presets**: Digicam Recap, Director's Cut, STRIDE, One Day, Nested Photo Loop and Photo Portal (new
+  `use_preset`). Your clips or photos are cut into the preset's exact cut map, with its transitions, text and colour.
+- **Mix and match in any style** (new `style_mixer`): borrow a transition, a text style, a colour look or the music
+  feel from another style, see each look on your own footage, and compare in the storyboard.
+- **11 new transitions**: cut-out pop, punch-in, contact-sheet grid, spin blend, light streak, dark wipe, light sweep,
+  photo-in-photo, portal, freeze flash and RGB split (now fixed).
+- **5 new text styles**: Digicam title and chapters, thin capitals, serif heading, scattered words, clock and note.
+  They use Helvetica Neue, Arial and Times New Roman when installed, free look-alikes otherwise.
+- **7 new colour looks** (CCD 2004, Director amber, night blue and mono, STRIDE amber skin and steel, One Day muted),
+  per-shot looks, an 18 fps digicam feel, a cinematic band and real 4:3 exports.
+- **Music like this** (new `music_like`): measure a song you love and get an original track in its tempo and feel.
+- **Fixes**: the RGB glitch effect no longer stops a render; reel study finds cuts inside letterboxed reels and keeps
+  very short flash shots; long reels are no longer cut off at 80 shots; remake shot lengths are always positive and
+  frame-exact; the closeness score drops when the reel's cuts are missed, and reports missed and extra cuts.
+
 ## 1.9.0 (2026-12-15): Describe your own style
 - **New in the style menu: "Describe your own style".** Say the look you want in your own words ("big bold yellow
   captions, dark and moody, fast cuts") and Cut To Edit builds it with you: up to three quick questions (captions,

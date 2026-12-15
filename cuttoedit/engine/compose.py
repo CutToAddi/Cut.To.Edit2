@@ -61,6 +61,15 @@ LOOKS = {  # (contrast, saturation, (B,G,R) gains, black lift, shadow tint BGR)
     "burgundy":      (1.09, 1.05, (0.93, 0.92, 1.09), 0.02,  (0.0, -0.01, 0.03)),
     "dark_contrast": (1.16, 0.92, (1.03, 1.00, 0.96), -0.03, (0.03, 0.01, 0.0)),
 }
+from cuttoedit.engine.mixfx import look_mixer, _grid, MIXER_LOOKS  # Style Mixer grades (plan.look / plan.look_segments)
+_LOOK_T = [0.0, 0]
+def look_now():
+    """plan.look_segments = [{t0, t1, look}] switches the grade per shot (e.g. Director: amber, then blue, mono flashes)."""
+    t = _LOOK_T[0]
+    for sg in plan.get("look_segments", []):
+        if sg["t0"] <= t < sg["t1"]: return sg["look"]
+    return plan.get("look", "warm")
+
 _VIG = {}
 def vignette_map(h, w):
     key = (h, w)
@@ -78,7 +87,9 @@ def vignette_map(h, w):
 
 def grade(bgr):
     f = bgr.astype(np.float32) / 255.
-    con, sat, gains, lift, tint = LOOKS.get(plan.get("look", "warm"), LOOKS["warm"])
+    lk = look_now()
+    if lk in MIXER_LOOKS: return look_mixer(f, lk, _LOOK_T[1])
+    con, sat, gains, lift, tint = LOOKS.get(lk, LOOKS["warm"])
     f = f * (1 - abs(lift) * 2) + max(lift, 0)
     if lift < 0: f = np.clip(f + lift, 0, 1)
     f = np.clip((f - .5) * con + .5, 0, 1)
@@ -306,6 +317,7 @@ def fx_post(comp, t, fi):
             comp = comp * (1 - ramp) + lum * ramp
         elif ty == "rgb": comp = glitch(comp, f.get("strength", .6) * (1 - k * .5), fi)
         elif ty == "invert": comp = 1 - comp
+        elif ty == "dim": comp = comp * (1 - f.get("strength", .36))
         elif ty == "blinds":                                                     # vertical blinds wipe
             cov = np.sin(np.pi * k); n = f.get("stripes", 34); sw = comp.shape[1] / n
             xs = (np.arange(comp.shape[1]) % sw) / sw
@@ -317,6 +329,18 @@ def fx_post(comp, t, fi):
             q = t - bd
             if 0 <= q < .1: comp = comp + (1 - comp) * .7 * (1 - q / .1) ** 2
     return np.clip(comp, 0, 1)
+
+def glitch(comp, s, fi):
+    """RGB split + a few torn horizontal slices. s = strength 0..1."""
+    if s < .02: return comp
+    w = comp.shape[1]; out = comp.copy()
+    out[..., 2] = np.roll(comp[..., 2], int(32 * s * w / 1080), 1)                  # red right
+    out[..., 0] = np.roll(comp[..., 0], -int(26 * s * w / 1080), 1)                 # blue left
+    rng = np.random.default_rng(fi)
+    for _ in range(int(2 + 5 * s)):
+        y = int(rng.integers(0, comp.shape[0] - 40)); hgt = int(rng.integers(8, 60))
+        out[y:y + hgt] = np.roll(out[y:y + hgt], int(rng.integers(-70, 70) * s), 1)
+    return out
 
 def shake_at(t):
     dx = dy = 0.0
@@ -459,9 +483,103 @@ def _radial(img, z, s):
     for i in range(4): acc += transform(img, z * (1 + i * .025 * s), .5)
     return acc / 4
 
-def transitions_post(comp, t):
-    """plan.transitions = [{t, type: 'whip_left'|'whip_right'|'zoom_in'|'zoom_out'|'spin', dur: .14}] around a cut at t."""
+_LK = {"cap": None, "cache": {}}
+def other_frame(time):
+    """A graded picture of the edit at another moment (the other side of a cut, grid tiles, insets)."""
+    fi = max(0, int(round(time * FPS)))
+    if fi not in _LK["cache"]:
+        if _LK["cap"] is None: _LK["cap"] = cv2.VideoCapture(src)
+        _LK["cap"].set(cv2.CAP_PROP_POS_FRAMES, fi); ok, im = _LK["cap"].read()
+        if not ok: return None
+        keep = _LOOK_T[:]; _LOOK_T[0] = fi / FPS
+        g = grade(cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)); _LOOK_T[:] = keep
+        if len(_LK["cache"]) > 24: _LK["cache"].clear()
+        _LK["cache"][fi] = g
+    return _LK["cache"][fi]
+
+MIX_DUR = {"punch_in": .17, "portal": .6, "cutout_pop": .24, "spin_blend": .6, "streak": .9, "dark_wipe": .75, "light_sweep": 1.2, "nest": .8, "freeze_flash": .3}
+_TRS = {}
+def mixer_transition(comp, t, tr, q, mk, fi):
+    """Style Mixer transitions. q = (t - cut) / dur. Most run after the cut (0 <= q <= 1); spin_blend spans both sides."""
+    ty = tr["type"]; h, w = comp.shape[:2]; key = (ty, tr["t"])
+    if ty == "spin_blend":                                        # Director's Cut: curved rotating blend between two shots
+        u = (q + 1) / 2; qq = np.sin(np.pi * u)
+        other = other_frame(tr["t"] + .02 if q < 0 else tr["t"] - 1 / FPS)
+        if other is None: return comp
+        yy, xx = _grid(h, w); m = np.clip(.5 + ((u - .5) * 3.25 - .66 * yy + .36 * xx ** 2 - .18 * xx) * 1.35, 0, 1)[..., None]
+        f = comp * (1 - m) + other * m if q < 0 else comp * m + other * (1 - m)
+        sw, sh = w // 2, h // 2; sm = cv2.resize(f, (sw, sh), interpolation=cv2.INTER_AREA); acc = np.zeros_like(sm)
+        for r in np.linspace(-1, 1, 17):
+            M = cv2.getRotationMatrix2D((sw * .48, sh * .5), float((r * 10 + 4) * qq), float(1 + qq * (.17 + .06 * r))); M[1, 2] += r * qq * 26 * sw / 720
+            acc += cv2.warpAffine(sm, M, (sw, sh), borderMode=cv2.BORDER_REFLECT)
+        acc /= 17
+        if qq > .05: acc = cv2.GaussianBlur(acc, (0, 0), .8 + qq * 6 * sw / 720)
+        return cv2.resize(acc, (w, h), interpolation=cv2.INTER_LINEAR)
+    if q < 0 or q > 1: return comp
+    if ty == "cutout_pop":                                        # Digicam Recap: cream, red + mono cut-out, outline on the last shot
+        if key not in _TRS:
+            m0 = mk if mk is not None else np.zeros((h, w, 1), np.float32)
+            _TRS[key] = (comp.copy(), m0.copy())
+        first, m0 = _TRS[key]
+        if m0.mean() < .01: return comp + (1 - comp) * .85 * (1 - q) ** 2          # nobody to cut out: flash instead
+        ph = min(3, int(q * 4))
+        if ph == 0: bg = np.full_like(comp, 0); bg[:] = np.array([231, 245, 254], np.float32) / 255; fg = first
+        elif ph == 1:
+            bg = np.full_like(comp, 0); bg[:] = np.array([19, 20, 221], np.float32) / 255
+            fg = np.repeat((first * np.array([.114, .587, .299], np.float32)).sum(2, keepdims=True), 3, 2)
+        else:
+            prev = other_frame(tr["t"] - 1 / FPS); bg = cv2.GaussianBlur(prev if prev is not None else comp, (31, 31), 9) * .55
+            ring = cv2.dilate((m0[..., 0] > .5).astype(np.uint8), np.ones((13, 13), np.uint8)) > 0
+            bg[ring] = np.array([227, 243, 253], np.float32) / 255; fg = first
+        return bg * (1 - m0) + fg * m0
+    if ty == "streak":                                            # Director's Cut: warm sideways light smear
+        M = np.float32([[1, 0, (190 - 380 * q) * w / 720], [0, 1, 0]])
+        g = cv2.blur(cv2.warpAffine(comp, M, (w, h), borderMode=cv2.BORDER_REFLECT), (int(25 * w / 720) | 1, int(201 * w / 720) | 1))
+        return np.clip(g * np.array([.21, .57, 1.16], np.float32) * (.34 + .86 * np.sin(q * np.pi) ** 2), 0, 1)
+    if ty == "dark_wipe":                                         # Director's Cut: reveal from black, left to right
+        yy, xx = _grid(h, w); return comp * np.clip((q * 2.65 - .95 - xx) * 2, 0, 1)[..., None]
+    if ty == "light_sweep":                                       # STRIDE: a band of light reveals the shot
+        yy, xx = _grid(h, w); dd = xx - (-.9 + 1.64 * q + .12 * np.sin(4 * yy + .6) + .11 * yy)
+        out = comp * (.047 + 1.92 * np.exp(-dd * dd / .023) + .26 * np.exp(-dd * dd / .21))[..., None] + np.exp(-dd * dd / .058)[..., None] * np.array([5, 25, 55], np.float32) / 255
+        return np.clip(out * min(1, q * tr.get("dur", 1.2) * FPS / 6), 0, 1)
+    if ty == "nest":                                              # Nested Photo Loop: the last shot sits inside this one, zoom out
+        prev = other_frame(tr["t"] - 1 / FPS)
+        if prev is None: return comp
+        x, y, z = tr.get("x", .5), tr.get("y", .5), float(tr.get("size", .3))
+        iw, ih = int(w * z), int(h * z); l = int(np.clip(x * w - iw / 2, 0, w - iw)); tp = int(np.clip(y * h - ih / 2, 0, h - ih))
+        f = comp.copy(); f[tp:tp + ih, l:l + iw] = cv2.resize(prev, (iw, ih), interpolation=cv2.INTER_AREA)
+        e = q * q * (3 - 2 * q); S = (1 / z) ** (1 - e) * (1 + .03 * (1 - e)); cx, cy = l + iw / 2, tp + ih / 2
+        M = np.float32([[S, 0, w / 2 - S * cx + (cx - w / 2) * e], [0, S, h / 2 - S * cy + (cy - h / 2) * e]])
+        return cv2.warpAffine(f, M, (w, h), borderMode=cv2.BORDER_REFLECT)
+    if ty == "portal":                                            # Photo Portal: the last shot flies into a surface of this one
+        prev = other_frame(tr["t"] - 1 / FPS)
+        if prev is None: return comp
+        ez = lambda x: (lambda y: y * y * (3 - 2 * y))(min(1, max(0, x)))
+        quad = np.float32(tr.get("quad") or [[.30, .33], [.71, .30], [.73, .61], [.28, .65]]) * np.float32([w, h])
+        full = np.float32([[0, 0], [w, 0], [w, h], [0, h]]); cen = quad.mean(0)
+        Z = float(tr.get("zoom", min(4.0, w / max(1, float(np.ptp(quad[:, 0])))))); e = ez(q); z = Z ** (1 - e)
+        off = np.clip(np.array([w / 2, h / 2]) - cen * z, np.array([w, h]) * (1 - z), 0)
+        bg = cv2.warpAffine(comp, np.float32([[z, 0, off[0]], [0, z, off[1]]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
+        st = ez(q * 1.7); pts = (full * (1 - st) + (quad * z + off) * st).astype(np.float32)
+        fg = cv2.warpPerspective(prev, cv2.getPerspectiveTransform(full, pts), (w, h), borderMode=cv2.BORDER_REPLICATE)
+        m = np.zeros((h, w), np.float32); cv2.fillPoly(m, [np.int32(pts)], 1.0); m = cv2.GaussianBlur(m, (11, 11), 2.4)
+        a = (m * (1 - ez((q - .6) / .4)))[..., None]
+        return fg * a + bg * (1 - a)
+    if ty == "punch_in":                                          # Digicam Recap: a hard zoom that settles in 3 frames
+        return transform(comp, 1 + .24 * (1 - q) ** 2, .5)
+    if ty == "freeze_flash":                                      # hold the first frame with a white hit and a small punch
+        if key not in _TRS: _TRS[key] = (comp.copy(), None)
+        f = transform(_TRS[key][0], 1 + .06 * (1 - q), .5)
+        return np.clip(f + (1 - f) * .8 * (1 - q) ** 3, 0, 1)
+    return comp
+
+def transitions_post(comp, t, mk=None, fi=0):
+    """plan.transitions = [{t, type: 'whip_left'|'whip_right'|'zoom_in'|'zoom_out'|'spin'|'film_wrap'|Style Mixer types, dur}]."""
     for tr in plan.get("transitions", []):
+        if tr.get("type") in MIX_DUR:
+            d = tr.get("dur", MIX_DUR[tr["type"]]); q = (t - tr["t"]) / d
+            if -1 <= q <= 1: comp = mixer_transition(comp, t, tr, q, mk, fi)
+            continue
         d = tr.get("dur", .14); q = (t - tr["t"]) / d
         if not (-1 <= q <= 1): continue
         ty = tr.get("type", "whip_left"); s = 1 - abs(q); h, w = comp.shape[:2]
@@ -486,6 +604,34 @@ def transitions_post(comp, t):
             M = cv2.getRotationMatrix2D((w / 2, h / 2), a, 1 + .25 * s); comp = cv2.warpAffine(comp, M, (w, h), borderMode=cv2.BORDER_REFLECT)
             comp = motion_blur(comp, s * .8)
     return comp
+
+def grid_at(g, t):
+    """plan.grids = [{t0, t1, n: 3|2, times: [..]}]: Digicam contact sheet, tiles appear corners first, the live shot in the middle."""
+    for gd in plan.get("grids", []):
+        if not (gd["t0"] <= t < gd["t1"]): continue
+        n = 3 if gd.get("n", 3) == 3 else 2; k = n * n; h, w = g.shape[:2]; tw, th = w // n, h // n
+        times = list(gd.get("times") or [])
+        if len(times) < k:
+            span = max(dur, 1); times += [(span * (j + .5) / k + gd["t0"] * .37) % span for j in range(k - len(times))]
+        live = 4 if n == 3 else 0; order = [0, 8, 2, 6, 4, 3, 5, 7, 1] if n == 3 else [0, 3, 2, 1]
+        board = np.zeros_like(g); hold = (gd["t1"] - gd["t0"]) * .48
+        for step, ix in enumerate(order):
+            if t - gd["t0"] < step * hold / k: continue
+            tile = g if ix == live else other_frame(times[ix])
+            if tile is None: continue
+            r, c = divmod(ix, n)
+            board[r * th + 3:(r + 1) * th - 3, c * tw + 3:(c + 1) * tw - 3] = cv2.resize(tile, (tw - 6, th - 6), interpolation=cv2.INTER_AREA)
+        return board
+    return None
+
+def band_frame(comp):
+    """plan.frame = {aspect: 1.4343 | 1.3333, y: .5}: the picture as a band on black (Director's Cut, 4:3 looks)."""
+    fr = plan.get("frame") or {}
+    if not fr.get("aspect"): return comp
+    h, w = comp.shape[:2]; bh = int(round(w / float(fr["aspect"]))) // 2 * 2
+    y0 = int(np.clip(fr.get("y", .5) * h - bh / 2, 0, h - bh)); s0 = int(np.clip(fr.get("src_y", .5) * h - bh / 2, 0, h - bh))
+    out = np.zeros_like(comp); out[y0:y0 + bh] = comp[s0:s0 + bh]
+    return out
 
 def whip_strength(t):
     s = 0.0
@@ -537,6 +683,9 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         faces = "".join(f"@font-face{{font-family:'{f.stem}';src:url('{f.as_uri()}')}}" for f in ufd.iterdir() if f.suffix.lower() in (".ttf", ".otf", ".woff", ".woff2"))
         if faces: pg.add_style_tag(content=faces)
     pg.evaluate("() => document.fonts.ready"); pg.wait_for_timeout(200)
+    if "cut_times" not in plan:                               # where the cuts are, for text that reacts to cuts (One Day)
+        plan["cut_times"] = sorted({round(float(x), 3) for x in [tr["t"] for tr in plan.get("transitions", [])] + boundaries()
+                                    + [sg["t0"] for sg in plan.get("look_segments", [])] if x > 0})
     pg.evaluate("p=>{window.PLAN=p}", plan)
     def layer(t, name):
         pg.evaluate("([t,l])=>window.render(window.PLAN,t,l)", [t, name])
@@ -546,11 +695,17 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         if a.shape[2] == 3: return a, np.ones(a.shape[:2] + (1,), np.float32)
         return a[..., :3], a[..., 3:4]
     frame_ids = [int(round(x * FPS)) for x in STILLS] if STILLS else range(start_f, end_f); si = 0
+    CAD = float(plan.get("cadence_fps") or 0); last_key = None; last_bytes = None   # 18 fps "digicam" feel
     for fi in frame_ids:
+        if CAD and not STILLS and 0 < CAD < FPS:
+            key = int(fi * CAD / FPS)
+            if key == last_key and last_bytes is not None:
+                cap.grab(); enc.stdin.write(last_bytes); continue
+            last_key = key
         if STILLS: cap.set(cv2.CAP_PROP_POS_FRAMES, fi); prev_m = None
         ok, fr = cap.read()
         if not ok: break
-        t = fi / FPS
+        t = fi / FPS; _LOOK_T[0] = t; _LOOK_T[1] = fi
         for zi, fz in enumerate(plan.get("freeze", [])):                     # freeze frame: hold the picture, voice runs on
             if fz["t0"] <= t < fz["t1"]:
                 fr = _FREEZE.setdefault(zi, fr.copy()); break
@@ -583,6 +738,7 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         shr = shrink_at(g, t, mk, fx_footage(grade(bfr), t) if bfr is not None else None)
         spl = split_compose(g, fr, t, fi) if shr is None and bfr is None else None
         pan = panels_at(g, fr, t, fi) if spl is None and shr is None else None
+        if pan is None and spl is None and shr is None: pan = grid_at(g, t)
         if pan is not None:
             mk = np.zeros_like(mk); g = bgd = subj = pan
         elif spl is not None:
@@ -603,6 +759,8 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
             comp = comp * (1 - _WIN['sh']) ; comp = comp * (1 - _WIN['m']) + _WIN['c'] * _WIN['m']
         comp = comp * (1 - mk) + subj * mk                    # person stays in front of 'back' graphics
         comp = np.clip(comp + dot[..., None] * (1 - mk) * (0.5 if plan.get("bg_dim") else 1), 0, 1)
+        BAND = bool((plan.get("frame") or {}).get("aspect"))
+        if BAND: comp = band_frame(transitions_post(fx_post(comp, t, fi), t, mk, fi))      # flashes/negatives stay inside the band
         fc, fa = layer(t, "front")
         comp = comp * (1 - fa) + fc * fa
         if (plan.get("vignette") or {}).get("shape") == "tunnel" and not in_card:
@@ -615,8 +773,7 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         elif ts == "fade_black":
             for b in boundaries():
                 if abs(t - b) < .25: comp = comp * (abs(t - b) / .25)
-        comp = fx_post(comp, t, fi)
-        comp = transitions_post(comp, t)
+        if not BAND: comp = transitions_post(fx_post(comp, t, fi), t, mk, fi)
         sx, sy = shake_at(t)
         if sx or sy: comp = transform(comp, 1.03, 0.5, sx, sy)
         if plan.get("grain"): comp = np.clip(comp + np.random.default_rng(fi).normal(0, plan["grain"], comp.shape[:2])[..., None], 0, 1)
@@ -624,7 +781,7 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         if fo and t > dur - fo: comp = comp * max(0, (dur - t) / fo)
         if STILLS:
             cv2.imwrite(os.path.join(out, f"still_{si:02d}.png"), (comp * 255).astype(np.uint8)); si += 1; continue
-        enc.stdin.write((comp * 255).astype(np.uint8).tobytes())
+        last_bytes = (comp * 255).astype(np.uint8).tobytes(); enc.stdin.write(last_bytes)
         if fi % 60 == 0: print(f"frame {fi}/{end_f}", flush=True)
     br.close()
 if enc: enc.stdin.close(); enc.wait()
@@ -682,4 +839,10 @@ subprocess.run([FF, "-v", "error", "-y", "-i", out + ".pre.mp4", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "192k", out], check=True); os.remove(out + ".pre.mp4")
 for f in (out + ".music.wav",):
     if os.path.exists(f): os.remove(f)
+_fr = plan.get("frame") or {}
+if _fr.get("aspect") and _fr.get("export") == "band":            # deliver only the picture band (e.g. a real 4:3 file)
+    bh = int(round(W / float(_fr["aspect"]))) // 2 * 2; y0 = int(np.clip(_fr.get("y", .5) * H - bh / 2, 0, H - bh))
+    os.replace(out, out + ".full.mp4")
+    subprocess.run([FF, "-v", "error", "-y", "-i", out + ".full.mp4", "-vf", f"crop={W}:{bh}:0:{y0}", "-c:v", "libx264", "-crf", "17",
+                    "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "copy", out], check=True); os.remove(out + ".full.mp4")
 print("done", out)

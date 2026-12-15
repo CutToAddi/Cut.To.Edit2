@@ -51,10 +51,8 @@ def li(t): return int(np.clip(round(t * LF), 0, len(lo) - 1))
 
 
 # ---------------------------------------------------------------- 2. cuts
-log = subprocess.run([FF, "-hide_banner", "-i", src, "-vf", "select='gt(scene,0.28)',showinfo", "-f", "null", "-"],
-                     capture_output=True, text=True).stderr
-cuts = sorted(set(round(float(x), 2) for x in re.findall(r"pts_time:([\d.]+)", log)))
-cuts = [c for k, c in enumerate(cuts) if 0.15 < c < dur - 0.1 and (k == 0 or c - cuts[k - 1] > 0.12)]
+from cuttoedit.engine.cuts import scene_cuts
+cuts = scene_cuts(src, .28, dur)                     # looks inside letterbox bands; keeps 2-frame flash shots
 bounds = [0.0] + cuts + [dur]; shots = np.diff(bounds)
 
 
@@ -397,9 +395,9 @@ for tr in tracks:
 text_events.sort(key=lambda e: e["t0"])
 for e in text_events:                             # stacked lines shown together = one block
     e["lines"] = 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12)
-text_events = text_events[:80]
+text_events = text_events[:300]
 for e in text_events: e["kind"] = "title" if (e["t1"] - e["t0"] > 2.5 or e["line_px"] > 110) else "caption"
-timeline = {"shots": timeline_shots[:80], "beats": [round(float(b), 3) for b in B_[:400]],
+timeline = {"shots": timeline_shots[:600], "beats": [round(float(b), 3) for b in B_[:400]],
             "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(de[::max(1, len(de) // 24)])}
 
 # ---------------------------------------------------------------- 10. sheets for the AI

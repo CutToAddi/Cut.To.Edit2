@@ -443,6 +443,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
     if music == "none": plan["music_choice"] = "none"
     else: plan["music_bpm"] = bpm
     if cap_y: plan["caption_y_hint"] = cap_y
+    plan["cut_times"] = [b[0] for b in bounds]
     ch = _choices(d)
     ch.update({"style": ch.get("style") or f"remake:{ref_id}", "font": ch.get("font") or "template",
                "colors": ch.get("colors", []), "media": ch.get("media") or "own clips", "extras": ch.get("extras") or "none"})
@@ -485,6 +486,182 @@ def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: 
     sound in the app). length_s = optional target length (the reel's rhythm is scaled to fit).
     May return a pending task_id: then call check_task."""
     return _bounded("remaking the reel on your clips", _remake_impl, ref_id, clips, mode, music, colour_match, colour_strength, length_s)
+
+
+# ============================================================== Style Mixer: exact presets, mix-in menu, music like this
+PRESETS_FILE = Path(__file__).parent / "presets.json"
+
+
+def _presets():
+    try: return json.loads(PRESETS_FILE.read_text(encoding="utf-8"))
+    except Exception: return {}
+
+
+def _preset(pid):
+    P = _presets(); key = str(pid).strip().lower().replace(" ", "-").replace("'", "")
+    for k, v in P.items():
+        if key in (k, v["label"].lower().replace(" ", "-").replace("'", ""), v.get("from_recipe")): return v
+    raise ValueError(f"unknown preset '{pid}' - choose one of: " + ", ".join(v["label"] for v in P.values()))
+
+
+def _music_like_impl(song):
+    from cuttoedit.engine.musicmatch import match
+    return match(_resolve_file(song, {".mp3", ".m4a", ".wav", ".aac", ".flac", ".ogg", ".opus", ".mpeg", ".mp4", ".mov"}, "song"))
+
+
+def _clip_for_preset(path, work, k):
+    """Photos become 4-second clips so every preset can take photos, videos or a mix."""
+    if Path(path).suffix.lower() not in IMAGE_EXT: return str(path)
+    out = work / f"photo_{k:02d}.mp4"
+    subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-loop", "1", "-t", "4", "-i", str(path), "-vf",
+                    "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,format=yuv420p",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", str(out)], check=True)
+    return str(out)
+
+
+def _preset_captions(pr, texts):
+    slots = dict(pr.get("slots") or {}); slots.update({k: v for k, v in (texts or {}).items() if v not in (None, "")})
+    caps = []
+    for tx in pr.get("text", []):
+        c = {k: v for k, v in tx.items() if k not in ("slot", "example", "word_times", "footer_slot")}
+        val = slots.get(tx.get("slot"), "")
+        if tx["style"] == "clock":
+            e = val if isinstance(val, dict) else {"note": str(val)}
+            if not (e.get("time") or e.get("note")): continue
+            c.update(time=str(e.get("time", "")), note=str(e.get("note", "")))
+        else:
+            if not str(val).strip(): continue
+            c["text"] = str(val)
+            if tx["style"] == "oneday" and tx.get("footer_slot"): c["footer"] = str(slots.get(tx["footer_slot"], ""))
+            ws = str(val).split()
+            if tx.get("word_times") and len(tx["word_times"]) == len(ws):
+                c["words"] = [{"w": w, "t": round(c["t0"] + dt, 3)} for w, dt in zip(ws, tx["word_times"])]
+        caps.append(c)
+    return caps
+
+
+def _preset_impl(preset, clips, texts=None, music="ours", music_like=None):
+    from cuttoedit.engine import remake as R
+    pr = _preset(preset)
+    names = clips if isinstance(clips, list) else [x for x in re.split(r"\s*\|\s*|\n", str(clips)) if x.strip()]
+    srcs = [_resolve_file(n, IMAGE_EXT | VIDEO_EXT, "photo or video") for n in names]
+    if not srcs: raise ValueError("tell me which clips or photos to use (file names in Downloads)")
+    work = env.HOME / "remakes" / uuid.uuid4().hex[:8]; work.mkdir(parents=True)
+    use = [_clip_for_preset(p_, work, k) for k, p_ in enumerate(srcs)]
+    scans = [R.scan_clip(p_) for p_ in use]
+    live = [{"d": s_["d"], "in": "cut", "move": "still", "face": None} for s_ in pr["shots"] if not s_.get("black")]
+    filled = iter(R.plan_slots({"shots": live}, scans, None, False))
+    slots, t = [], 0.0
+    for k, s_ in enumerate(pr["shots"]):                       # the preset's exact cut map; black slots stay black
+        sl = {"i": k, "d": s_["d"], "black": True, "move": "still"} if s_.get("black") else {**next(filled), "i": k}
+        slots.append(sl); t += sl["d"]
+    base = work / "preset.mp4"; R.build_montage(slots, str(base), str(work), None, .85, scans)
+    out = _start_project_impl(str(base), remove_pauses=False)
+    pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
+    meta["clips"] = [str(srcs[0])]; meta["preset"] = pr["id"]; (d / "meta.json").write_text(json.dumps(meta))
+    plan = json.loads(json.dumps(pr["plan"]))
+    plan["captions"] = _preset_captions(pr, texts)
+    starts, acc = [], 0.0
+    for sl in slots: starts.append(round(acc, 3)); acc += sl["d"]
+    plan["cut_times"] = starts[1:]; plan["preset"] = pr["id"]
+    for sl, st in zip(slots, starts):                          # black slots stay true black (no colour look on them)
+        if sl.get("black"): plan.setdefault("look_segments", []).append({"t0": st, "t1": round(st + sl["d"] + .05, 3), "look": "none"})
+    mus = dict(pr.get("music") or {}); why = None
+    if music_like:
+        m = _music_like_impl(music_like); mus = {"music_mood": m["music_mood"], "music_bpm": m["music_bpm"]}; why = m["why"]
+    if music == "none": plan["music_choice"] = "none"
+    else: plan.update(mus)
+    _plan_arg(d, plan, f"preset {pr['label']}")
+    ch = _choices(d)
+    ch.update({"style": f"preset:{pr['id']}", "font": "preset", "colors": [], "media": "own clips", "extras": "none"})
+    (d / "choices.json").write_text(json.dumps(ch))
+    used = sorted({Path(s_["clip"]).name for s_ in slots if s_.get("clip")})
+    shown = {c.get("slot"): pr["slots"].get(c.get("slot")) for c in pr.get("text", []) if c.get("slot") and c.get("slot") not in (texts or {})}
+    head = {"project_id": pid, "preset": pr["label"], "length_s": round(acc, 2), "shots": len(slots),
+            "clips_used": len(used), "music": "none" if music == "none" else f"original {mus.get('music_mood')} at {mus.get('music_bpm')} BPM",
+            "music_like": why, "example_text_still_in_use": {k: v for k, v in shown.items() if v} or None}
+    steps = ("NEXT:\n1. Tell the user in 2 plain lines: their clips are cut into the " + pr["label"] + " cut map exactly ("
+             f"{len(slots)} shots, {round(acc, 1)} s), with its transitions, text and look.\n"
+             "2. If example_text_still_in_use is not empty, ask for their words in ONE message (" + pr.get("ask", "the text") + ") - "
+             "then edit_plan with the new caption text (keep t0/t1/style). Never leave example dates/times as if they were real.\n"
+             "3. Show the storyboard (storyboard(project_id)) -> their OK -> render(project_id). Optional: mix in another look, "
+             "text style or transition first (style_mixer shows the menu).")
+    return json.dumps(head, indent=1) + "\n\n" + steps
+
+
+@mcp.tool()
+def use_preset(preset: str, clips: str | list[str], texts: dict | None = None, music: str = "ours", music_like: str | None = None):
+    """Edit the user's clips or photos with one of the six exact Style Mixer presets - the same cut map, timing,
+    transitions, text and colour as the original: 'Digicam Recap', "Director's Cut", 'STRIDE', 'One Day',
+    'Nested Photo Loop', 'Photo Portal'. clips = file names in Downloads (videos and/or photos, in story order).
+    texts = the user's words for the preset's text slots (e.g. {"title": "2026", "chapter1": "jan", "ending": "thank you"},
+    Director {"title": "line one\nline two"}, One Day {"words": "six title words here", "footer": "...",
+    "entry1": {"time": "07:10", "note": "coffee"}}). music = "ours" (an original track in the preset's tempo and feel),
+    "none" (add a sound in the app later). music_like = a song file the user likes: Cut To Edit measures it and makes
+    an ORIGINAL track with the same tempo and feel (nothing is copied). May return a pending task_id: call check_task."""
+    return _bounded("building the preset on your clips", _preset_impl, preset, clips, texts, music, music_like)
+
+
+@mcp.tool()
+def music_like(song: str) -> str:
+    """Measure a song the user likes (a trend sound, a track they can't publish) and suggest the closest ORIGINAL
+    Cut To Edit music: same tempo, similar energy, brightness and mood. Returns music_mood + music_bpm to put in the
+    plan (or pass music_like to use_preset). The song is only measured on the user's computer; nothing is copied."""
+    m = _music_like_impl(song)
+    return json.dumps(m, indent=1) + ("\n\nNEXT: tell the user in one line what you measured and that the new track is original. "
+                                      "Put music_mood and music_bpm in the plan (edit_plan), or pass music_like to use_preset.")
+
+
+MIX_MENU = {
+    "transitions": [("cutout_pop", "Cut-out pop (Digicam Recap): cream flash, red with a black-and-white cut-out of the person, outline over the last shot"),
+                    ("punch_in", "Punch-in: a hard zoom that settles in 3 frames"), ("grid", "Contact-sheet grid (Digicam Recap): 3x3 or 2x2 tiles appear corners first"),
+                    ("spin_blend", "Spin blend (Director's Cut): curved, rotating blend between two shots"),
+                    ("streak", "Light streak (Director's Cut): warm sideways smear"), ("dark_wipe", "Dark wipe (Director's Cut): reveal from black, left to right"),
+                    ("light_sweep", "Light sweep (STRIDE): a band of light reveals the shot"), ("nest", "Photo-in-photo (Nested Photo Loop): the last shot sits inside this one, zoom out"),
+                    ("portal", "Portal (Photo Portal): the last shot flies into a surface of this one"), ("freeze_flash", "Freeze flash: hold the frame with a white hit"),
+                    ("rgb", "RGB split hit"), ("whip_left / whip_right / zoom_in / zoom_out / spin / film_wrap", "the classic transitions")],
+    "text": [("digicam", "Digicam title: huge red bold title, small white chapter labels, small sign-off"),
+             ("thin_caps", "Thin capitals (STRIDE): thin, widely spaced words on the centre line as they're spoken"),
+             ("serif_header", "Serif heading (Director's Cut): two short lines above the picture"),
+             ("oneday", "Scattered words (One Day): six small words that jump to new heights at every cut"),
+             ("clock", "Clock + note (One Day): a mint time above a one-line note")],
+    "looks": [("ccd_2004", "CCD 2004: compact digital camera, sharp + grain + vintage curve"), ("director_amber", "Director amber"),
+              ("director_blue", "Director night blue"), ("director_mono", "Director mono"), ("amber_skin", "STRIDE amber skin"),
+              ("steel", "STRIDE steel grey"), ("diary_muted", "One Day muted")],
+    "picture": [("cadence_fps: 18", "choppy 18 fps digicam feel"), ("frame: {aspect: 1.4343}", "cinematic band on black (Director's Cut)"),
+                ("frame: {aspect: 1.3333, export: 'band'}", "a real 4:3 file (STRIDE, Nested)")],
+    "music": [("music_like", "an original track in the tempo and feel of a song they love"), ("music_mood + music_bpm", "pick a mood and tempo"),
+              ("snap_to_beat + their song", "cuts on the beat of their own song"), ("music_choice: none", "no music - add a trending sound in the app")]}
+
+
+@mcp.tool()
+def style_mixer(project_id: str | None = None):
+    """The mix-in menu: borrow ONE piece from another style while keeping the user's template (e.g. Lime Spotlight with
+    STRIDE's thin capitals, or One Day's clock text with the CCD 2004 look). Lists every transition, text style, colour
+    look, picture option and music option, and - when project_id is given - a picture of each colour look on the user's
+    OWN footage. Apply a choice with edit_plan (plan keys shown), then storyboard to compare before rendering."""
+    from cuttoedit.engine.mixfx import look_mixer, LOOK_NAMES
+    lines = ["STYLE MIXER - keep your style, borrow one thing at a time:"]
+    for sec, items in MIX_MENU.items():
+        lines.append(f"\n{sec.upper()}:"); lines += [f"- {k}: {v}" for k, v in items]
+    lines.append("\nPRESETS (the six originals, exact): " + ", ".join(v["label"] for v in _presets().values()) + " - use_preset")
+    lines.append("\nHOW: transitions -> plan.transitions [{t, type}] at a cut; grid -> plan.grids [{t0, t1, n}]; text -> plan.caption_style "
+                 "or style on one caption; looks -> plan.look or plan.look_segments [{t0, t1, look}]; picture -> plan.cadence_fps / plan.frame. "
+                 "Fonts: Helvetica Neue / Arial / Times New Roman are used when installed, free look-alikes otherwise.")
+    out = ["\n".join(lines)]
+    if project_id:
+        d, meta = _project(project_id); cap = cv2.VideoCapture(str(d / "cut.mp4"))
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) * .4)); ok, fr = cap.read(); cap.release()
+        if ok:
+            fr = cv2.resize(fr, (270, 480)); f = fr.astype(np.float32) / 255; tiles = []
+            for name, label in [("original", "Your footage")] + list(LOOK_NAMES.items()):
+                g = fr if name == "original" else (np.clip(look_mixer(f, name), 0, 1) * 255).astype(np.uint8)
+                g = cv2.copyMakeBorder(g, 0, 40, 4, 4, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+                cv2.putText(g, label[:26], (8, 506), cv2.FONT_HERSHEY_SIMPLEX, .5, (20, 20, 20), 1, cv2.LINE_AA); tiles.append(g)
+            grid = np.vstack([np.hstack(tiles[i:i + 4]) for i in range(0, 8, 4)])
+            ok2, buf = cv2.imencode(".jpg", grid, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            if ok2: out.append(Image(data=buf.tobytes(), format="jpeg"))
+    return out
 
 
 @mcp.tool()
@@ -1166,6 +1343,8 @@ def show_styles():
             "- Love another creator's look? Paste the Instagram reel link (or send the video) and I'll copy its style.\n"
             "- Want your own style? Describe the look you want (captions, colours, pace, music) and I'll build it for you.\n"
             "- Want to see styles other editors made? Say 'community styles'.\n"
+            "- Montage of clips or photos, no talking? Try an exact Style Mixer preset: Digicam Recap, Director's Cut, STRIDE, "
+            "One Day, Nested Photo Loop or Photo Portal.\n"
             "If you already have their script/clips, add ONE line recommending a number and why. Save the answer with save_choices(style=...).",
             Image(data=buf.tobytes(), format="jpeg")]
 

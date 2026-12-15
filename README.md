@@ -152,6 +152,40 @@ first with a colour card, then with real frames from your first storyboard. You 
 Cut To Edit saves its pacing, captions, graphics and sound as a new style. Love how it turned out? Share it with
 everyone (see below).
 
+## Style Mixer (new in 2.0)
+
+Keep the style you love and borrow one thing at a time from another: a transition, a text style, a colour look or the
+feel of the music. Lime Spotlight with STRIDE's thin capitals? One Day's clock text on the CCD 2004 look? Just ask.
+After you pick a style, say **"mix"** and Cut To Edit shows every option, with each colour look on your own footage,
+then a storyboard so you can compare before anything renders.
+
+**Six exact presets.** For montages of clips or photos, pick one by name and your footage is cut into its exact cut map,
+with its transitions, text and colour:
+
+| Preset | What it is |
+|---|---|
+| **Digicam Recap** | A year or a trip in 30 seconds: half-beat glimpses, a red title, flash cut-outs, contact-sheet grids, compact-camera colour at 18 fps. |
+| **Director's Cut** | "POV: you hired a videographer and got a director": a cinematic band under a serif heading, warm to night blue, flashes, a held amber portrait. |
+| **STRIDE** | A 4:3 fashion-film opener: a light sweep reveals an eye, pose jumps, steel and amber, thin capitals word by word. |
+| **One Day** | A day in your life: quick teasers under six scattered words, then moments stamped with a mint clock time and a note. |
+| **Nested Photo Loop** | Twelve photos, each one zooming out of a little picture inside the next, looping back to the start. |
+| **Photo Portal** | Each shot flies into a surface of the next one on a choppy 18 fps beat. |
+
+**New building blocks for every style:**
+
+- Transitions: cut-out pop, punch-in, contact-sheet grid, spin blend, light streak, dark wipe, light sweep,
+  photo-in-photo, portal, freeze flash, RGB split.
+- Text: Digicam title and chapters, thin capitals, serif heading, scattered words, clock and note.
+- Colour: CCD 2004, Director amber, night blue and mono, STRIDE amber skin and steel grey, One Day muted.
+- Picture: a choppy 18 fps feel, a cinematic band, real 4:3 files.
+
+**Music like this.** Love a song you can't publish, like a trend sound? Give it to Cut To Edit and it measures the
+tempo, energy and feel, then makes an **original** track to match. Nothing from the song is copied. You can also cut
+on the beat of your own song, or export without music and add a sound in the app.
+
+**Fonts.** The text styles use Helvetica Neue, Arial and Times New Roman when they're on your computer (Mac and
+Windows have them), and free look-alikes otherwise. You can name any font installed on your computer.
+
 ## Community styles
 
 Styles made and shared by other Cut To Edit editors, ideal if you're new and not sure what to ask for.
