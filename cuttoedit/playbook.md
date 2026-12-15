@@ -32,6 +32,8 @@ and still SHOW the storyboard (Step 3) - it is never skipped.
 > Love another creator's look? Paste the Instagram reel link (or send the video) and I'll copy its style.
 > Want your own style? Describe the look you want (captions, colours, pace, music) and I'll build it for you.
 > Want to see styles other editors made? Say "community styles".
+> Montage of clips or photos, no talking? Try an exact Style Mixer preset: Digicam Recap, Director's Cut, STRIDE,
+> One Day, Nested Photo Loop or Photo Portal.
 
 Beginners (vague asks like "make it nice", unsure which style): offer `community_styles` - styles shared by experienced
 editors - next to the built-in menu. Their pick → `use_community_style(id)` → `save_choices(style='community-<id>')`.
@@ -45,6 +47,17 @@ editors - next to the built-in menu. Their pick → `use_community_style(id)` �
   Video FILE → `analyze_reference`. Then follow the steps it returns: describe the style in ≤5 plain lines →
   `save_template(..., ref_id=...)` (id `cloned-…`) → `save_choices(style=…)` → after `start_project` and a first plan,
   `compare_with_reel(project_id, ref_id)` (uses the saved plan) and ask "Does this look like the reel?" → normal steps.
+- A Style Mixer preset by name ("Digicam Recap", "Director's Cut", "STRIDE", "One Day", "Nested Photo Loop", "Photo
+  Portal") → ask for their clips/photos in story order (each preset's clips_hint) and their words for its text in ONE
+  message → `use_preset(preset, clips, texts)` → it cuts their footage into the preset's EXACT cut map with its
+  transitions, text and look, and pre-answers the questionnaire → storyboard → their OK → render. Music: "ours" (an
+  original track in the preset's tempo and feel), "none", or `music_like` = a song they love (measured, never copied).
+  Never present example dates, times or names from a preset as real - ask for theirs.
+- MIX-IN (offer ONCE, right after they pick any style, in one line): "Want to borrow something from another style -
+  a transition, a text style, a colour look or the music feel? Say 'mix'." → `style_mixer(project_id)` shows the menu
+  (and each look on THEIR footage) → apply only what they pick (plan keys below) → storyboard to compare → if they like
+  it, offer to save it as their own style (`save_template`), which they can then share.
+- "Music like this" / they send a song they can't use → `music_like(song)` → put music_mood + music_bpm in the plan.
 - "Describe your own style" / "make my own style" / they describe a look in words → build it with them:
   1. Ask ONLY what they haven't said yet, in ONE short message (skip any they already covered; never more than 3):
      "Quick questions so it looks like yours: **Captions** - big bold words, clean small text, or one word at a time?
@@ -265,10 +278,26 @@ Building blocks (all can be set in a plan or a template's `defaults`):
   Never pure black on pure white; no AI-looking graphics.
 - `shrink` extras (any style): `texture: felt | paper` grain on the flat bg; `glow` (+ glow_x, glow_y, glow_size,
   glow_strength) a soft light behind the head; `border` on a cutout = a die-cut sticker edge.
-- `fx`: [{t0, t1, type: flash | bw | rgb | invert}] – `bw` greys the footage only (stickers keep colour; `"layer": "all"` for everything).
+- `fx`: [{t0, t1, type: flash | bw | rgb | invert | dim}] – `bw` greys the footage only (stickers keep colour; `"layer": "all"` for everything).
+- STYLE MIXER building blocks (ANY template can use them; `style_mixer` lists them):
+  - `transitions` types: `cutout_pop` (Digicam: cream, red + mono cut-out, outline), `punch_in`, `spin_blend` (Director,
+    spans both sides of the cut, dur ~.6), `streak` (warm smear, dur ~.9), `dark_wipe` (reveal from black), `light_sweep`
+    (STRIDE light reveal, dur ~1.2), `nest` {x, y, size} (last shot inside this one, zoom out), `portal` {quad: 4 corners
+    0..1, optional} (last shot flies into a surface of this one), `freeze_flash`.
+  - `grids`: [{t0, t1, n: 3 | 2, times?}] Digicam contact sheet, tiles appear corners first, live shot in the middle.
+  - text styles (`caption_style`, or `style` on one caption, with `text` or `words`): `digicam` {kind: title | chapter |
+    end, corners?}, `thin_caps` (STRIDE, last word slightly bolder), `serif_header` (two lines above a band), `oneday`
+    {footer} (six words that jump at every cut), `clock` {time, note}.
+  - `look`: `ccd_2004` | `director_amber` | `director_blue` | `director_mono` | `amber_skin` | `steel` | `diary_muted`;
+    `look_segments` [{t0, t1, look}] switches the grade per shot.
+  - picture: `cadence_fps` 18 (choppy digicam feel); `frame` {aspect: 1.4343 (Director band) | 1.3333, y, export: "band"
+    (deliver a real 4:3 / letterbox file)}.
+  - fonts: Helvetica Neue / Arial / Times New Roman are used when installed on their computer (Mac + Windows have them),
+    free look-alikes otherwise - any installed font can be named in theme fonts. Never bundle font files.
 - `punch`: [{t0, t1, scale, ease (0 = hard zoom cut), drift (slow push per second)}].
 - `music_mood`: mysterious | tense | uplifting | melancholic | lofi | premium | electronic | documentary | hype (140 bpm trap);
   `music_bpm`; `music_relief_at` (hype: the beat cuts out here for the punchline); `music_drops` [{t0, t1}] (hype: short silences).
+  `music_like(song)` measures a song they love and returns the closest original mood + its BPM.
 - sfx types also include `glitch`, `paper`, `keyclick`, and the meme kit `boom`, `scratch`, `ding`, `boing`, `shutter`, `swish`,
   `sad_trombone`, `thud`.
 
