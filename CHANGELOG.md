@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0 (2026-12-15): Describe your own style
+- **New in the style menu: "Describe your own style".** Say the look you want in your own words ("big bold yellow
+  captions, dark and moody, fast cuts") and Cut To Edit builds it with you: up to three quick questions (captions,
+  colours and mood, pace and music), then it saves the style in your menu for every future video.
+- Your style gets a menu picture straight away (a colour card with its name and colours), replaced by real frames
+  from your first storyboard.
+- Styles you describe count as your own, so after your video you can share them with everyone in Community styles.
+
 ## 1.8.0 (2026-12-15): Clone a reel, shot by shot
 - **New starter: "Clone this reel"** next to "Edit my video". Paste an Instagram, TikTok or YouTube Shorts link, add
   your clips, and go.

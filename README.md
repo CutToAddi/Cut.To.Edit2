@@ -39,7 +39,7 @@ questionnaire, one question at a time, each with a recommended default so you ca
 
 | # | Step | What you do |
 |---|------|-------------|
-| 1 | **Style** | Pick one of 6 styles from a picture menu. You can also say *"help me choose"* and it recommends one from your script and clips, or paste an Instagram reel link you love and it copies the look ([how](#clone-a-reel)). |
+| 1 | **Style** | Pick one of 6 styles from a picture menu. You can also say *"help me choose"* and it recommends one from your script and clips, paste an Instagram reel link you love and it copies the look ([how](#clone-a-reel)), or describe the look you want and it builds your own style ([how](#make-your-own-style)). |
 | 2 | **Clips and script** | Put your clip(s) in Downloads and say the names. Several takes are joined in order. It checks every line against your script. |
 | 3 | **Storyboard** | Before anything renders, you see a numbered frame for every key moment (about 1 minute). Ask for changes: *"#3 bigger"*, *"faster"*. |
 | 4 | **Fonts** | Keep the style's font or use your own font from Downloads. |
@@ -140,8 +140,17 @@ Your saved styles and projects are kept.
 Want a different look? Paste an Instagram reel link and Cut To Edit clones its style, or pick one from
 [Community styles](#community-styles).
 
-You can also add your own: send a reference video and Cut To Edit saves its pacing, captions, graphics and sound as a
-new style.
+### Make your own style
+
+Pick **"Describe your own style"** in the style menu, or just say what you want:
+
+> **My own style: big bold yellow captions, dark and moody colours, fast cuts with hype music**
+
+Cut To Edit asks up to three quick questions about anything you left out (captions, colours and mood, pace and music),
+builds the style from proven building blocks, names it, and saves it. It's in your style menu for every future video,
+first with a colour card, then with real frames from your first storyboard. You can also send a reference video and
+Cut To Edit saves its pacing, captions, graphics and sound as a new style. Love how it turned out? Share it with
+everyone (see below).
 
 ## Community styles
 
