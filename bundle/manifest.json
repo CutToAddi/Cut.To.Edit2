@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "cut-to-edit",
   "display_name": "Cut To Edit",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "description": "AI video editor inside Claude: say 'Edit my video with Cut To Edit', pick a style, approve a storyboard, get a finished short with captions, motion graphics, music and sound.",
   "long_description": "Cut To Edit turns raw talking-to-camera clips into finished vertical shorts (Reels, Shorts, TikTok), right inside the Claude plan you already pay for. Say 'Edit my video with Cut To Edit' and it guides you one question at a time: pick one of 6 styles (or let it choose, or paste an Instagram reel link to clone its style), share your clips and script, check a numbered storyboard before anything renders, then choose fonts, brand colours, your own footage and extras. It cuts dead air, joins takes, writes word-timed captions, designs motion graphics that match each line, adds music, sound effects and a colour grade, and renders a 1080x1920 MP4 on your own computer. Your video never leaves your machine. No API keys. First use downloads about 700 MB of models.",
   "author": {
@@ -45,8 +45,12 @@
       "description": "Paste an Instagram / TikTok / Shorts reel link: fetch it, study its style, then delete the download"
     },
     {
+      "name": "remake_reel",
+      "description": "Remake a reel on your own clips: same shots, cuts, beat, colour and text timing, with a closeness score"
+    },
+    {
       "name": "compare_with_reel",
-      "description": "Side-by-side: the reel next to your clip edited in its style"
+      "description": "Side-by-side: the reel next to your edit, with a how-close score"
     },
     {
       "name": "save_style",
@@ -183,6 +187,11 @@
       "name": "edit_my_video",
       "description": "Edit my video with Cut To Edit – start the guided questionnaire (style, clips, storyboard, fonts, colours, footage, extras).",
       "text": "Edit my video with Cut To Edit. Start the guided questionnaire: show me the style menu first, then guide me one question at a time."
+    },
+    {
+      "name": "clone_this_reel",
+      "description": "Clone this reel with Cut To Edit – paste an Instagram, TikTok or YouTube Shorts link and get the same edits on your own clips.",
+      "text": "Clone this reel with Cut To Edit. I'll paste a reel link (Instagram, TikTok or YouTube Shorts) - ask me for the link, then for my clips, and copy its edits onto my clips shot by shot."
     }
   ],
   "homepage": "https://cuttoedit.netlify.app/",

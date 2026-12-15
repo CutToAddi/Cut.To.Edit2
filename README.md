@@ -158,11 +158,31 @@ How the library works, and how to review submissions: [community/README.md](comm
 
 ## Clone a reel
 
-Love how another creator edits? Paste the link:
+Love how another creator edits? Pick **Clone this reel** from the Cut To Edit starters (next to *Edit my video*), or
+just paste the link:
 
-> **Clone this reel for my video: https://www.instagram.com/reel/…**
+> **Clone this reel onto my clips: https://www.instagram.com/reel/…**
 
-TikTok and YouTube Shorts links work too, and so does a video file. Cut To Edit then:
+TikTok and YouTube Shorts links work too, and so does a video file. It works with **any footage**, not just talking to
+camera: travel clips, product shots, b-roll, a mix of everything.
+
+### Remake it shot by shot (new in 1.8)
+
+Give it your clips and Cut To Edit copies the reel's edit, not just its look:
+
+- **Same rhythm, shot by shot.** Each shot is as long as the reel's, every cut, whip, zoom and flash falls in the same
+  place, the camera moves the same way, and text shows up when it does in the reel. Your best moments (sharp, steady,
+  faces where the reel has faces) fill each shot, spread across all your clips.
+- **True colour match.** It measures the reel's grade (highlight and shadow tint, colour strength, contrast) and
+  adjusts every clip to it, so your clips match the reel and each other.
+- **Cuts on the beat.** If the reel cuts to the beat, so does yours, on the beat of the soundtrack.
+- **Checks itself first.** Before you see anything it compares the result with the reel, fixes the biggest
+  difference, and gives you a "how close is it" score out of 100 with the side-by-side.
+- Talking to camera? It keeps your words and copies the reel's cut rhythm, zooms, colour and caption position instead.
+
+### Or copy the style only
+
+Cut To Edit then:
 
 1. **Fetches the reel to your computer** (nothing goes through our servers).
 2. **Studies it:** every cut and what kind of transition it is (hard cut, punch-in, whip, zoom, flash, fade), camera

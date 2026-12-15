@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.0 (2026-12-15): Clone a reel, shot by shot
+- **New starter: "Clone this reel"** next to "Edit my video". Paste an Instagram, TikTok or YouTube Shorts link, add
+  your clips, and go.
+- **Remake mode (new `remake_reel`).** Copies the reel's timeline onto your own clips: the length of every shot, where
+  each cut, whip, zoom and flash falls, the camera move in each shot and when text appears. Works with any footage
+  (travel, product, b-roll, mixed), not only talking-head reels; your best moments fill each shot, spread over all
+  your clips.
+- **True colour match.** Measures the reel's grade (highlight and shadow tint, colour strength, contrast) and grades
+  every clip to it, instead of picking the nearest preset look.
+- **Cuts on the beat** when the reel cuts on the beat, on our soundtrack's beat (or no music, to add a trending sound
+  in the app).
+- **Self-check with a score.** Before you see it, the remake is measured against the reel (shot lengths, cut timing,
+  colour, caption position), the biggest gap is fixed automatically, and you get a 0-100 "how close is it" score with
+  the side-by-side.
+- Reel study is sharper: tracks every shot, on-screen text that stays put (not busy footage), and captions that sit
+  over a face.
+
 ## 1.7.2 (2026-12-11): one-step updates in Claude Desktop
 - **Claude Desktop updates itself now.** Say "update Cut To Edit" and it downloads the new version from GitHub, checks
   it and installs it; just quit and reopen Claude Desktop. No more downloading the file again. (Coming from 1.7.1 or

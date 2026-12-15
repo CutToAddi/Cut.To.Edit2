@@ -44,6 +44,11 @@ editors - next to the built-in menu. Their pick → `use_community_style(id)` �
   Video FILE → `analyze_reference`. Then follow the steps it returns: describe the style in ≤5 plain lines →
   `save_template(..., ref_id=...)` (id `cloned-…`) → `save_choices(style=…)` → after `start_project` and a first plan,
   `compare_with_reel(project_id, ref_id)` (uses the saved plan) and ask "Does this look like the reel?" → normal steps.
+- "Clone this reel" / "same edits on my clips" / "remake this reel" → after `clone_reel`, ask for their clips (ANY
+  footage, several files fine) → `remake_reel(ref_id, clips)` (mode auto: montage for b-roll/any footage, talking for a
+  talking-head reel + talking clip; music "none" if they'll add a trending sound in the app) → tell them the closeness
+  score in one line → fill its text_slots with their words (ask) → storyboard → render → `compare_with_reel` for the
+  final side-by-side + score. Rhythm, colour and layout only - never the reel's footage, music, logo or words.
 
 **Step 2 - clips and script.** `start_project` (takes in SCRIPT order - check each take's first words; `find_videos`
 if unsure). Tell them in one line: length, pauses cut, anything missing / misheard vs their script ("I heard
