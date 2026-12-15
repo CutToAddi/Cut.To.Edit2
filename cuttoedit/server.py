@@ -17,7 +17,7 @@ INSTRUCTIONS = (
     "call begin_edit FIRST (update check, new vs returning user), then get_playbook. The user's one-liner is 'Edit my video with Cut To Edit' (or anything like 'edit my video'): answer it by "
     "starting the guided questionnaire, ALWAYS in this order, ONE question per message, plain friendly words, numbered "
     "options with a recommended default: (1) STYLE first - show_styles (picture menu + 'help me choose' + 'copy a reel I "
-    "love: paste its Instagram link'), and ask them to share clips (Downloads + file names, in script order) and the script; (2) clips -> "
+    "love: paste its Instagram link' + 'describe your own style'), and ask them to share clips (Downloads + file names, in script order) and the script; (2) clips -> "
     "start_project; (3) STORYBOARD - always build the plan and show the storyboard before any full video, collect "
     "feedback; (4) FONTS - keep the style's or upload their own (add_font); (5) BRAND COLOURS - keep, hex codes, or from a "
     "logo (colors_from_image); (6) FOOTAGE - only if the script shows real things (history, places, medical, products, "
@@ -540,8 +540,34 @@ def save_template(template: dict, ref_id: str | None = None) -> str:
                 pv = np.hstack([cv2.resize(a, (270, 480)), cv2.resize(b, (270, 480))]); cv2.imwrite(str(d / "preview.jpg"), pv)
         except Exception:
             pass
+    if not (d / "preview.jpg").exists():               # described style: a colour card now, real frames after the 1st storyboard
+        try:
+            cv2.imwrite(str(d / "preview.jpg"), _style_card(template)); template["preview_kind"] = "card"
+        except Exception:
+            pass
+    template.setdefault("source", "yours")
     template["id"] = tid; (d / "template.json").write_text(json.dumps(template, indent=1, ensure_ascii=False), encoding="utf-8")
     return f"saved template '{tid}'" + (" with a preview picture" if (d / "preview.jpg").exists() else "")
+
+
+def _hex_bgr(h):
+    h = str(h).strip().lstrip("#")
+    return (int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)) if re.fullmatch(r"[0-9a-fA-F]{6}", h) else None
+
+
+def _style_card(t):
+    """Preview card for a style made from a description: its name, its colours and a sample caption."""
+    cols = [c for c in (_hex_bgr(v) for v in (t.get("palette") or {}).values()) if c][:6] or [(60, 60, 60), (255, 255, 255)]
+    dark = min(cols, key=sum); light = max(cols, key=sum)
+    acc = max(cols, key=lambda c: max(c) - min(c))                  # most colourful = accent
+    im = np.full((480, 540, 3), dark if sum(dark) < 200 else (24, 24, 24), np.uint8)
+    cv2.putText(im, str(t.get("label", "My style"))[:22], (30, 95), cv2.FONT_HERSHEY_DUPLEX, 1.25, light if sum(light) > 300 else (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.putText(im, "YOUR", (30, 230), cv2.FONT_HERSHEY_DUPLEX, 2.4, (255, 255, 255), 5, cv2.LINE_AA)
+    cv2.putText(im, "STYLE", (30, 310), cv2.FONT_HERSHEY_DUPLEX, 2.4, acc, 5, cv2.LINE_AA)
+    sw = [c for c in cols if c != dark or sum(dark) >= 200] or cols         # the background colour needs no swatch
+    w = 480 // len(sw)
+    for k, c in enumerate(sw): cv2.rectangle(im, (30 + k * w, 380), (30 + (k + 1) * w - 8, 440), c, -1)
+    return im
 
 
 COMMUNITY_DIR = env.HOME / "community"
@@ -962,7 +988,8 @@ USE IT - just say: "Edit my video with Cut To Edit"
   (or pick "Edit my video with Cut To Edit" from the + menu). Then answer a few quick questions:
   1. Style - pick a number from the style menu, say "help me choose", or paste an Instagram reel link whose look
      you love ("Clone this reel: instagram.com/reel/...") - it studies the reel and copies the style
-     ... or say "community styles" to use a style shared by other editors (and "share my style" to share yours)
+     ... or describe the look you want ("my own style: bold yellow captions, dark and moody, fast") and it builds
+     your own style ... or say "community styles" to use a style shared by other editors (and "share my style" to share yours)
 
 Updating: when a new version is out, Cut To Edit tells you in the chat. Say "update Cut To Edit" and it installs
 itself - in Claude Desktop, ChatGPT, Codex and Claude Code - then restart the app (Claude Desktop: quit it fully and
@@ -1137,6 +1164,7 @@ def show_styles():
             "'Which editing style do you like for this video?'\n" + "\n".join(rows) +
             "\nOr:\n- Not sure? Say 'help me choose' - I'll pick the best one from your script and clips.\n"
             "- Love another creator's look? Paste the Instagram reel link (or send the video) and I'll copy its style.\n"
+            "- Want your own style? Describe the look you want (captions, colours, pace, music) and I'll build it for you.\n"
             "- Want to see styles other editors made? Say 'community styles'.\n"
             "If you already have their script/clips, add ONE line recommending a number and why. Save the answer with save_choices(style=...).",
             Image(data=buf.tobytes(), format="jpeg")]
@@ -1189,6 +1217,16 @@ def _storyboard_impl(project_id: str, plan: dict | None, max_frames: int = 12, f
     out = d / "storyboard"; shutil.rmtree(out, ignore_errors=True)
     _run("compose", d / "cut.mp4", pp, out, env_extra={"CUTTOEDIT_STILLS": ",".join(str(t) for _, t in sel)})
     stills = sorted(out.glob("still_*.png"))
+    if not frames and len(stills) >= 2:                  # a described style gets real frames as its menu picture
+        try:
+            T = _templates().get(_choices(d).get("style", ""))
+            if T and T.get("preview_kind") == "card" and str(env.USER_TEMPLATES) in T["_dir"]:
+                a, b = cv2.imread(str(stills[1 if len(stills) > 2 else 0])), cv2.imread(str(stills[-2 if len(stills) > 2 else -1]))
+                cv2.imwrite(str(Path(T["_dir"]) / "preview.jpg"), np.hstack([cv2.resize(a, (270, 480)), cv2.resize(b, (270, 480))]))
+                tj = Path(T["_dir"]) / "template.json"; tt = json.loads(tj.read_text(encoding="utf-8")); tt["preview_kind"] = "storyboard"
+                tj.write_text(json.dumps(tt, indent=1, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
     for (n, t), f in zip(sel, stills):
         im = cv2.imread(str(f)); cv2.rectangle(im, (0, 0), (300, 120), (20, 20, 20), -1)
         cv2.putText(im, f"#{n}  {t:.1f}s", (18, 85), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (255, 255, 255), 4, cv2.LINE_AA)
@@ -1503,7 +1541,7 @@ def save_choices(project_id: str, style: str = "", font: str = "", colors: list[
 
 def _todo(c):
     todo = []
-    if not c.get("style"): todo.append("STYLE: show_styles - pick a number / 'help me choose' / send a video to copy")
+    if not c.get("style"): todo.append("STYLE: show_styles - pick a number / 'help me choose' / send a video to copy / describe their own style")
     if not c.get("storyboard_at"): todo.append("STORYBOARD: write the plan, call storyboard, walk through it and get their OK")
     if not c.get("font"): todo.append("FONTS: keep the style's font or upload their own .ttf/.otf (add_font)")
     if "colors" not in c: todo.append("BRAND COLOURS: keep the style's, hex codes, or from a logo (colors_from_image)")
