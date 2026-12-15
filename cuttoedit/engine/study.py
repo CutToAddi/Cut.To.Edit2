@@ -28,7 +28,7 @@ def hexc(bgr): b, g, r = [int(np.clip(v, 0, 255)) for v in bgr]; return "#%02x%0
 # ---------------------------------------------------------------- 1. one decoding pass
 cap = cv2.VideoCapture(src); fps = cap.get(5) or 30; N = int(cap.get(7)) or int(dur * fps)
 W0, H0 = int(cap.get(3)), int(cap.get(4)); portrait = H0 >= W0
-lo_step = max(1, int(round(fps / 8))); de_step = max(1, int(round(fps / 2)))
+lo_step = max(1, int(round(fps / 8))); de_step = max(1, int(round(fps / 4)))
 lo, lo_t, de, de_t = [], [], [], []
 fi = 0
 while True:
@@ -183,7 +183,11 @@ for t, f in zip(de_t, de):
     b = text_boxes(f)
     if face_share and faces[len(tframes)]:                       # drop "text" that is really a face
         fx, fy, fw, fh = faces[len(tframes)]
-        b = [q for q in b if not (q[0] / DW < fx + fw and fx < (q[0] + q[2]) / DW and q[1] / DH < fy + fh and fy < (q[1] + q[3]) / DH)]
+        def _in_face(q):                                          # mostly inside the face = glasses, mouth, beard
+            ix = max(0, min(fx + fw, (q[0] + q[2]) / DW) - max(fx, q[0] / DW)); iy = max(0, min(fy + fh, (q[1] + q[3]) / DH) - max(fy, q[1] / DH))
+            return ix * iy > .5 * (q[2] / DW) * (q[3] / DH)
+        b = [q for q in b if not _in_face(q)]
+    b = [q for q in b if q[1] > .015 * DH and q[1] + q[3] < .985 * DH]   # strips at the very edge = frame borders
     tframes.append((t, f, b))
 with_text = [x for x in tframes if x[2]]
 text_info = {"frames_with_text": round(len(with_text) / max(1, len(tframes)), 2)}
@@ -267,6 +271,7 @@ if len(a) > sr:
     floor = float(np.percentile(dbs, 10))
     sound = {"music_bed_likely": floor > -42, "loudness_floor_db": round(floor, 1), "speech_pauses_left_in": silences,
              "sfx_hits_s": hits[:30], "sfx_hits_per_10s": round(len(hits) / max(dur, 1) * 10, 1)}
+    beats = []
     try:
         beats = beat_times(src, dur)
         if len(beats) > 4:
@@ -291,6 +296,111 @@ look = ("dark_contrast" if con_m > .27 and sat_m < .38 and val_m < .42 else "tea
         "film_warm" if warm_m > .08 and sat_m < .38 else "warm" if warm_m > .05 else "lens_pop" if sat_m > .45 else "clean")
 colour = {"saturation": round(sat_m, 2), "brightness": round(val_m, 2), "contrast": round(con_m, 2), "warmth": round(warm_m, 3),
           "nearest_look": look}
+
+# ---------------------------------------------------------------- 9b. shot-by-shot timeline (for "remake this reel")
+def lab_stats(frames):
+    """mean / std of L, a, b (OpenCV 0-255 Lab) over a few frames: the colour fingerprint we match clips to."""
+    if not frames: return None
+    px = np.concatenate([cv2.cvtColor(cv2.resize(f, (90, 160)), cv2.COLOR_BGR2LAB).reshape(-1, 3) for f in frames]).astype(np.float32)
+    L, A, Bc = px[:, 0], px[:, 1] - 128, px[:, 2] - 128
+    hi, lo = L >= np.percentile(L, 85), L <= np.percentile(L, 15)
+    grade = {"hi_ab": [round(float(A[hi].mean()), 1), round(float(Bc[hi].mean()), 1)],
+             "lo_ab": [round(float(A[lo].mean()), 1), round(float(Bc[lo].mean()), 1)],
+             "chroma": round(float(np.hypot(A, Bc).mean()), 1), "L_std": round(float(L.std()), 1), "L_mean": round(float(L.mean()), 1)}
+    return {"mean": [round(float(x), 1) for x in px.mean(0)], "std": [round(float(x), 1) for x in px.std(0)], "grade": grade}
+
+
+try: B_ = np.array(beats, dtype=float)
+except NameError: B_ = np.array([])
+per_ = float(np.median(np.diff(B_))) if len(B_) > 4 else None
+ttype = {round(tr["t"], 2): tr for tr in transitions}
+de_ta = np.array(de_t)
+timeline_shots = []
+for k, (s0, s1) in enumerate(zip(bounds[:-1], bounds[1:])):
+    i0, i1 = li(s0) + 1, li(s1) - 1; move, zr = "still", 0.0
+    if i1 - i0 >= 3:
+        zs, txs, tys = [], [], []
+        for j in range(i0, i1, max(1, (i1 - i0) // 8)):
+            sp, dx, dy, z = motion(lo_g[j], lo_g[j + 1]); zs.append(z); txs.append(dx); tys.append(dy)
+        zr = float(np.mean(zs)) * LF; jit = float(np.std(txs) + np.std(tys)) * 1080 / LW
+        move = "push_in" if zr > 0.012 else "pull_out" if zr < -0.012 else "handheld" if jit > 3.5 else "still"
+    sel = [de[j] for j in np.where((de_ta >= s0 + .05) & (de_ta <= s1 - .05))[0][:6]] or [de[int(np.argmin(np.abs(de_ta - (s0 + s1) / 2)))]]
+    fidx = np.where((de_ta >= s0) & (de_ta <= s1))[0]
+    has_face = bool(fidx.size and sum(1 for j in fidx if j < len(faces) and faces[j]) > fidx.size / 2)
+    tr = ttype.get(round(s0, 2), {}) if k else {}
+    timeline_shots.append({"i": k, "t0": round(float(s0), 2), "t1": round(float(s1), 2), "d": round(float(s1 - s0), 2),
+                           "in": tr.get("type", "start" if k == 0 else "cut"), "move": move, "zoom_per_s": round(zr, 3),
+                           "face": has_face, "on_beat": bool(k and per_ and len(B_) and min(abs(B_ - s0)) <= min(.08, per_ * .2)),
+                           "colour": lab_stats(sel)})
+# on-screen text moments. Overlay text is pinned to the screen while the footage moves, so a box only counts when the
+# same strokes sit in the same place in the next or previous sample (busy footage - leaves, water - fails this)
+def _edges(f, r):
+    x, y, w, h = r; return cv2.Canny(cv2.cvtColor(f[y:y + h, x:x + w], cv2.COLOR_BGR2GRAY), 80, 200) > 0
+
+
+def _pinned(f, r, g):
+    if g is None: return False
+    a_ = _edges(f, r); b_ = _edges(g, r); n = a_.sum()
+    return n > 20 and (a_ & b_).sum() / max(n, b_.sum()) > .55
+
+
+def _slot(a, b):     # same caption slot in the next frame (word-by-word captions: place stays, words change)
+    ca, cb = a[0] + a[2] / 2, b[0] + b[2] / 2
+    return abs((a[1] + a[3] / 2) - (b[1] + b[3] / 2)) < .25 * a[3] and .75 < a[3] / b[3] < 1.33 and abs(ca - cb) < .12 * DW
+
+
+def _merge(bs):
+    """join boxes on the same line (words of one caption)."""
+    bs = sorted(bs, key=lambda r: (r[1], r[0])); out_ = []
+    for r in bs:
+        for k, q in enumerate(out_):
+            if abs((r[1] + r[3] / 2) - (q[1] + q[3] / 2)) < .5 * max(r[3], q[3]) and r[0] < q[0] + q[2] + 2 * q[3] and q[0] < r[0] + r[2] + 2 * r[3]:
+                x0, y0 = min(r[0], q[0]), min(r[1], q[1]); out_[k] = (x0, y0, max(r[0] + r[2], q[0] + q[2]) - x0, max(r[1] + r[3], q[1] + q[3]) - y0); break
+        else: out_.append(r)
+    return out_
+
+
+_tf = []
+for k, (t, f, b) in enumerate(tframes):
+    prev = tframes[k - 1][1] if k else None; nxt = tframes[k + 1][1] if k + 1 < len(tframes) else None
+    nb = (tframes[k - 1][2] if k else []) + (tframes[k + 1][2] if k + 1 < len(tframes) else [])
+    keep = [r for r in b if _pinned(f, r, prev) or _pinned(f, r, nxt) or any(_slot(r, q) for q in nb)]
+    _tf.append((t, f, _merge(keep)))
+tframes_pinned = _tf
+step_t = float(np.median(np.diff(de_t))) if len(de_t) > 1 else .25
+
+
+def _iou(a, b):
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1]); x1, y1 = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
+    i = max(0, x1 - x0) * max(0, y1 - y0); return i / float(a[2] * a[3] + b[2] * b[3] - i + 1e-6)
+
+
+def _near(a, b):     # same line: same height band and overlapping horizontally (words pop in one by one)
+    return abs((a[1] + a[3] / 2) - (b[1] + b[3] / 2)) < .6 * max(a[3], b[3]) and .55 < a[3] / b[3] < 1.8 and a[0] < b[0] + b[2] and b[0] < a[0] + a[2]
+
+
+tracks, live = [], []                       # follow every text box through time
+for k, (t, f, b) in enumerate(tframes_pinned):
+    nxt_live = []
+    for r in b:
+        tr = next((x for x in live if (_iou(x["box"], r) > .3 or _near(x["box"], r)) and x["last"] == k - 1), None)
+        if tr is None: tr = {"t0": t, "k0": k, "boxes": []}; tracks.append(tr)
+        if tr["boxes"] and tr["last"] == k: continue
+        tr["boxes"].append(r); tr["box"] = r; tr["last"] = k; tr["t1"] = t + step_t; nxt_live.append(tr)
+    live = nxt_live
+text_events = []
+for tr in tracks:
+    if len(tr["boxes"]) < 3: continue             # under ~3 samples = footage detail, not an overlay
+    B = np.array(tr["boxes"], float); x0, y0 = np.median(B[:, 0]), np.median(B[:, 1]); w, h = np.median(B[:, 2]), np.median(B[:, 3])
+    text_events.append({"t0": round(float(tr["t0"]), 2), "t1": round(float(tr["t1"]), 2), "y": round((y0 + h / 2) / DH, 3),
+                        "x": round((x0 + w / 2) / DW, 3), "w": round(w / DW, 3), "line_px": int(h / DH * 1920), "lines": 1})
+text_events.sort(key=lambda e: e["t0"])
+for e in text_events:                             # stacked lines shown together = one block
+    e["lines"] = 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12)
+text_events = text_events[:80]
+for e in text_events: e["kind"] = "title" if (e["t1"] - e["t0"] > 2.5 or e["line_px"] > 110) else "caption"
+timeline = {"shots": timeline_shots[:80], "beats": [round(float(b), 3) for b in B_[:400]],
+            "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(de[::max(1, len(de) // 24)])}
 
 # ---------------------------------------------------------------- 10. sheets for the AI
 subprocess.run([FF, "-v", "error", "-y", "-i", src, "-vf", "fps=2,scale=150:-2,tile=8x8", "-frames:v", "1", f"{out}/contact_sheet.jpg"], check=False)
@@ -357,7 +467,7 @@ res = {
         "punch_ins": tcount.get("punch_in", 0) >= 2, "snap_to_beat": sound.get("cuts_on_beat_share", 0) >= 0.5,
         "music_bpm": sound.get("music_bpm_est"), "look": look, "split_screen": bool(split and split["speaker_in"] == "bottom"),
         "camera": "never still (framings + drift + sway)" if cam_summary.get("still", 0) < dur * .4 else "mostly locked-off"},
-    "images": images, "stills": stills,
+    "images": images, "stills": stills, "timeline": timeline,
 }
 _j = lambda o: o.item() if hasattr(o, "item") else str(o)
 json.dump(res, open(f"{out}/analysis.json", "w"), indent=1, default=_j); print(json.dumps(res, default=_j))
