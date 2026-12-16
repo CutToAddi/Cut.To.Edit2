@@ -77,6 +77,15 @@ editors - next to the built-in menu. Their pick → `use_community_style(id)` �
   talking-head reel + talking clip; music "none" if they'll add a trending sound in the app) → tell them the closeness
   score in one line → fill its text_slots with their words (ask) → storyboard → render → `compare_with_reel` for the
   final side-by-side + score. Rhythm, colour and layout only - never the reel's footage, music, logo or words.
+- The engine reads the reel like an editor: real cuts vs camera moves (pans, whips, slow zooms are NOT cuts), jump
+  cuts, punch-ins, dissolves, mask reveals and soft blends - and copies each onto the user's clips. Action shots get
+  moments where something happens, reaction shots a calm face right after. Every shot keeps its exact length to the
+  frame: a clip that is too short is slowed down / held (footage_notes says where) - never re-time or rebuild by hand.
+- "Keep shot 3 / I like that transition, change the rest" → rebuild with keep_from=<this project_id> and
+  locks=[{"shot": 3}] (keep as is), {"shot": 3, "clip": "a.mp4", "at_s": 2} (pin footage) or
+  {"shot": 5, "transition": "dissolve" | "mask" | "cut" | "keep"}. Works for remake_reel and use_preset.
+- Transitions any style can use (plan.transitions [{t, type, dur, dir}]): dissolve, mask (dir from_left / from_right /
+  from_top / from_bottom / iris), blend, dip - plus whips, zooms and the Style Mixer set.
 
 **Step 2 - clips and script.** `start_project` (takes in SCRIPT order - check each take's first words; `find_videos`
 if unsure). Tell them in one line: length, pauses cut, anything missing / misheard vs their script ("I heard

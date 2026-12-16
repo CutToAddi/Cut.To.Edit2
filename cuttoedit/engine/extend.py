@@ -56,8 +56,8 @@ for k in range(2, len(parts), 2):  # fade-in after each hold
 a = np.concatenate(parts).clip(-32768, 32767).astype(np.int16)
 with wave.open(f"{out}/ext_a.wav", "wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(a.tobytes())
-subprocess.run([FF, "-v", "error", "-y", "-i", f"{out}/ext_v.mp4", "-i", f"{out}/ext_a.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                "-shortest", f"{out}/ext.mp4"], check=True)
+subprocess.run([FF, "-v", "error", "-y", "-i", f"{out}/ext_v.mp4", "-i", f"{out}/ext_a.wav", "-c:v", "copy", "-af", "apad",
+                "-c:a", "aac", "-b:a", "192k", "-shortest", f"{out}/ext.mp4"], check=True)     # audio padded: video sets the length
 
 # --- remap every time value in the plan
 def shift(t):

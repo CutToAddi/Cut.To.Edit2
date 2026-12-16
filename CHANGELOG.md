@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 (2026-12-16): A smarter, frame-exact editing engine for every preset, style and reel remake
+**Reliability**
+- **Frame-exact:** edits now keep every frame. The Director's Cut has all 399 frames, where it used to come out at 397
+  or 398. Two causes are fixed: the final assembly trimmed to the silent audio track, and the renderer rounded 13.3 s x 30
+  down to 398 frames. All six presets were checked: the planned and built frame counts match.
+- **Beat sync without dropped shots:** a cut only moves onto the beat when both shots around it keep their length
+  (a flash stays a flash). Every shot keeps its own slot, so the transition cues stay on their cuts.
+- **Short footage never shortens the edit:** a clip that is too short is slowed down (to half speed at most) and then
+  holds its last frame. The tool says which shots it changed.
+
+**Editing intelligence**
+- **Reads the edit like an editor:** it tells real cuts from camera moves (pans, whips inside a shot, continuous
+  zooms). It recognises jump cuts, punch-ins, dissolves, mask reveals and soft blends, and copies each one.
+- **New transitions for every style:** dissolve, mask reveal (from a side, or an iris from the centre), soft blend
+  and dip to black.
+- **Action and reaction:** action shots get moments where something happens, and reaction shots get a calm face right
+  after. Moments that look like the previous shot are avoided, so every cut reads as a cut.
+- **Locks:** keep the shots and transitions the user likes and rebuild the rest (`locks` and `keep_from` on
+  `remake_reel` and `use_preset`).
+- **Honest similarity score:** each reel cut needs its own cut within about 3 frames, so one cut can't count twice.
+  Missing 2 of 3 cuts now scores 33% timing, not 100%. Pace and transitions are scored too.
+
 ## 2.0.1 (2026-12-16): Reel remakes that match - and no more failed timing fixes
 - **Self-check fixed**: the remake already cuts on the reel's timing to the frame, but the check used to guess the cuts
   again from the picture and missed the quiet ones (similar shots, slow zooms). It scored good remakes around 40/100 and

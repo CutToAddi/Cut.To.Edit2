@@ -88,65 +88,115 @@ def _z(x):
     s = float(np.std(x)); return (x - float(np.mean(x))) / (s if s > 1e-6 else 1.0)
 
 
-def snap_to_beats(shots, bpm, on_beat_all=False):
-    """Move cut points onto our soundtrack's beat grid (beat k at k*60/bpm) where the reel's cut was on the beat."""
-    if not bpm: return [s["d"] for s in shots]
-    beat = 60.0 / float(bpm); t, out, ends = 0.0, [], np.cumsum([s["d"] for s in shots])
-    for k, s in enumerate(shots):
-        end = float(ends[k]); nxt = shots[k + 1] if k + 1 < len(shots) else None
-        if nxt is not None and (on_beat_all or nxt.get("on_beat")):
-            q = round(end / beat) * beat
-            if abs(q - end) <= beat * .5 and q - t >= .25: end = q
-        out.append(round(end - t, 3)); t = end
-    fixed, carry = [], 0.0                              # never a zero or negative shot: fold it into the next one
-    for d in out:
-        d += carry; carry = 0.0
-        if d < 1 / 30: carry = d; continue
-        fixed.append(round(d, 3))
-    if carry and fixed: fixed[-1] = round(fixed[-1] + carry, 3)
-    return fixed
+FPS_OUT = 30
 
 
-def plan_slots(tl, scans, bpm=None, snap=False, length=None):
+def frame_exact(durs, fps=FPS_OUT):
+    """Shot lengths on the frame grid, from the running total (no drift), every shot at least 1 frame, none dropped."""
+    out, acc, prev = [], 0.0, 0
+    for d in durs:
+        acc += max(0.0, float(d)); e = max(prev + 1, int(round(acc * fps)))
+        out.append(round((e - prev) / fps, 4)); prev = e
+    return out
+
+
+def snap_to_beats(shots, bpm, on_beat_all=False, fps=FPS_OUT):
+    """Move cut points onto our soundtrack's beat grid (beat k at k*60/bpm) where the reel's cut was on the beat.
+    Keeps ONE duration per reel shot (never drops or merges a shot): a cut only moves when both shots around it keep at
+    least 2 frames, and every cut lands on a whole frame."""
+    d0 = [float(s["d"]) for s in shots]
+    if not bpm: return frame_exact(d0, fps)
+    beat = 60.0 / float(bpm); ends = list(np.cumsum(d0)); orig = ends[:]; mn = 2.0 / fps
+    for k in range(len(shots) - 1):
+        nxt = shots[k + 1]
+        if not (on_beat_all or nxt.get("on_beat")): continue
+        q = round(ends[k] / beat) * beat; prev = ends[k - 1] if k else 0.0
+        room = max(mn, .35 * min(d0[k], d0[k + 1]))         # a flash stays a flash: move a cut only a little
+        if abs(q - ends[k]) <= min(beat * .5, room) and q - prev >= mn and orig[k + 1] - q >= mn: ends[k] = q
+    return frame_exact(np.diff([0.0] + ends), fps)
+
+
+def _fit(sc, d):
+    """How to fill d seconds from clip sc: (start, speed, hold). Clips that are too short are slowed down (to half speed
+    at most) and then hold their last frame - the timeline itself never gets shorter."""
+    if sc["dur"] >= d + .05: return 0.0, 1.0, 0.0
+    sp = max(.5, sc["dur"] / max(d, 1e-3)); hold = max(0.0, d - sc["dur"] / sp)
+    return 0.0, round(sp, 3), round(hold, 3)
+
+
+def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
     """Fill each of the reel's shots with the best unused moment from the user's clips.
-    Score = sharp + steady/active as the shot needs + face when the reel shows one + brightness, minus reuse."""
-    shots = [s for s in tl["shots"] if s["d"] >= 1 / 30 - 1e-6]              # keep every shot, even 1-2 frame flashes
+    Score = sharp + steady/active as the shot needs + face when the reel shows one + brightness, minus reuse.
+    Shot roles from the reel steer the pick: an ACTION shot gets a moment with movement, a REACTION shot a calm moment
+    with a face, right after the action. locks = {shot_number(1-based): {"clip": path, "in": seconds}} pins footage."""
+    shots = [s for s in tl["shots"] if s["d"] >= 1 / FPS_OUT - 1e-6]          # keep every shot, even 1-2 frame flashes
     if length:                                            # target length: scale the reel's rhythm to fit
         k = float(length) / max(1e-3, sum(s["d"] for s in shots)); shots = [{**s, "d": s["d"] * k} for s in shots]
-    durs = snap_to_beats(shots, bpm, snap) if bpm else [s["d"] for s in shots]
-    if len(durs) < len(shots): shots = shots[:len(durs)]
-    assert all(d > 0 for d in durs), "shot lengths must be positive"
+    durs = snap_to_beats(shots, bpm, snap) if bpm else frame_exact([s["d"] for s in shots])
+    assert len(durs) == len(shots) and all(d > 0 for d in durs), "every shot keeps a positive length"
+    locks = {int(k): v for k, v in (locks or {}).items()}
     for sc in scans:
         sc["score"] = _z(np.log1p(sc["sharp"])) - .6 * np.clip(np.abs(sc["bright"] - .5) * 4 - 1, 0, None)
         sc["used"] = []
-    slots, prev_clip = [], None
+    by_path = {sc["path"]: ci for ci, sc in enumerate(scans)}
+    for sc in scans:                                     # tiny thumbnails: is the next moment visibly different?
+        if "thumb" not in sc: sc["thumb"] = np.stack([cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (12, 21)) for f in sc["frames"]]).astype(np.float32)
+    last_thumb = None
+    for n, lk in locks.items():                          # locked footage is reserved first
+        if 1 <= n <= len(shots) and lk.get("clip") in by_path:
+            scans[by_path[lk["clip"]]]["used"].append((float(lk.get("in", 0)), float(lk.get("in", 0)) + durs[n - 1]))
+    slots, prev_clip, notes = [], None, []
     fair = max(1, int(np.ceil(len(shots) / max(1, len(scans)))))
+    prev_role = None
     for k, (s, d) in enumerate(zip(shots, durs)):
-        best = None
-        for ci, sc in enumerate(scans):
-            if sc["dur"] < d + .05: continue
-            T = sc["t"]; rate = len(T) / max(sc["dur"], 1e-3)
-            for st in np.arange(0, sc["dur"] - d, .25):
-                a, b = int(st * rate), max(int(st * rate) + 1, int((st + d) * rate))
-                if any(st < u1 and st + d > u0 for u0, u1 in sc["used"]): continue
-                if any(st + .08 < c < st + d - .08 for c in sc["cuts"]): continue       # don't straddle a scene change
-                q = float(sc["score"][a:b].mean())
-                mo = float(sc["motion"][a:b].mean())
-                q += (-.04 * mo) if s.get("move") in ("still", "push_in", "pull_out") else (.02 * min(mo, 20))
-                if s.get("face") is not None: q += .6 if bool(sc["face"][a:b].mean() > .5) == bool(s.get("face")) else -.3
-                if ci == prev_clip and len(scans) > 1: q -= .35                         # vary the clips
-                q -= .3 * max(0, len(sc["used"]) - fair + 1)                              # spread shots fairly over all clips
-                q += .15 * (1 - st / max(sc["dur"], 1))                                    # slight bias to story order
-                if best is None or q > best[0]: best = (q, ci, float(st))
-        if best is None:                                  # ran out of fresh footage: allow re-use of the longest clip
-            ci = int(np.argmax([sc["dur"] for sc in scans])); sc = scans[ci]
-            st = float((k * 1.7) % max(.01, sc["dur"] - d)) if sc["dur"] > d else 0.0
-            best = (-9, ci, st); d = min(d, sc["dur"])
-        _, ci, st = best; scans[ci]["used"].append((st, st + d)); prev_clip = ci
-        sc = scans[ci]; T = sc["t"]; rate = len(T) / max(sc["dur"], 1e-3); fy = sc["face_y"][int(st * rate):max(int(st * rate) + 1, int((st + d) * rate))]
+        role = s.get("role"); lk = locks.get(k + 1)
+        if lk and lk.get("clip") in by_path:
+            ci = by_path[lk["clip"]]; st = float(lk.get("in", 0)); sc = scans[ci]
+            sp, hold = (1.0, 0.0) if sc["dur"] - st >= d else (_fit({"dur": max(.05, sc["dur"] - st)}, d)[1:])
+            best = (9, ci, st, sp, hold)
+        else:
+            best = None
+            for ci, sc in enumerate(scans):
+                if sc["dur"] < d + .05: continue
+                T = sc["t"]; rate = len(T) / max(sc["dur"], 1e-3)
+                for st in np.arange(0, sc["dur"] - d, .25):
+                    a, b = int(st * rate), max(int(st * rate) + 1, int((st + d) * rate))
+                    if any(st < u1 and st + d > u0 for u0, u1 in sc["used"]): continue
+                    if any(st + .08 < c < st + d - .08 for c in sc["cuts"]): continue       # don't straddle a scene change
+                    q = float(sc["score"][a:b].mean())
+                    mo = float(sc["motion"][a:b].mean())
+                    q += (-.04 * mo) if s.get("move") in ("still", "push_in", "pull_out") else (.02 * min(mo, 20))
+                    fc = bool(sc["face"][a:b].mean() > .5)
+                    if role == "action": q += .04 * min(mo, 20) - (.4 if mo < 2 else 0)            # something happens
+                    elif role == "reaction": q += (.8 if fc else -.5) - .05 * min(mo, 20)            # a face, calm
+                    elif s.get("face") is not None: q += .6 if fc == bool(s.get("face")) else -.3
+                    if role == "reaction" and prev_role == "action" and ci == prev_clip: q -= .2       # cut to someone else
+                    if ci == prev_clip and len(scans) > 1: q -= .35                         # vary the clips
+                    q -= .3 * max(0, len(sc["used"]) - fair + 1)                              # spread shots fairly over all clips
+                    q += .15 * (1 - st / max(sc["dur"], 1))                                    # slight bias to story order
+                    if last_thumb is not None:                    # a cut must READ as a cut: avoid a look-alike of the last shot
+                        diff = float(np.abs(sc["thumb"][a] - last_thumb).mean())
+                        q -= .9 * max(0.0, 1 - diff / (14 if d < .3 else 8))
+                    if best is None or q > best[0]: best = (q, ci, float(st), 1.0, 0.0)
+            if best is None:                              # not enough fresh footage: reuse the clip that fits best -
+                ci = int(np.argmax([sc["dur"] for sc in scans])); sc = scans[ci]           # the shot keeps its full length
+                if sc["dur"] >= d + .05:
+                    st = float((k * 1.7) % max(.01, sc["dur"] - d)); best = (-9, ci, st, 1.0, 0.0)
+                else:
+                    _, sp, hold = _fit(sc, d); best = (-9, ci, 0.0, sp, hold)
+                    notes.append(f"shot {k + 1}: your longest clip is {sc['dur']:.1f}s for a {d:.1f}s shot - played at "
+                                 f"{int(sp * 100)}% speed" + (f" and held for {hold:.1f}s" if hold else ""))
+        _, ci, st, sp, hold = best; sc = scans[ci]
+        src_len = d * sp - hold * sp if hold else d * sp
+        last_thumb = sc["thumb"][min(len(sc["thumb"]) - 1, int((st + src_len) * len(sc["t"]) / max(sc["dur"], 1e-3)))]
+        sc["used"].append((st, st + src_len)); prev_clip = ci; prev_role = role
+        T = sc["t"]; rate = len(T) / max(sc["dur"], 1e-3); fy = sc["face_y"][int(st * rate):max(int(st * rate) + 1, int((st + src_len) * rate))]
         fy = float(np.nanmedian(fy)) if np.isfinite(fy).any() else None
-        slots.append({"i": k, "d": round(float(d), 3), "clip": scans[ci]["path"], "in": round(st, 3), "out": round(st + d, 3),
-                      "move": s.get("move", "still"), "in_type": s.get("in", "cut"), "on_beat": bool(s.get("on_beat")), "face_y": fy})
+        slots.append({"i": k, "d": d, "clip": sc["path"], "in": round(st, 3), "out": round(st + src_len, 3),
+                      "speed": sp, "hold": hold, "locked": bool(lk), "role": role,
+                      "move": s.get("move", "still"), "in_type": s.get("in", "cut"), "in_dur": s.get("in_dur"),
+                      "on_beat": bool(s.get("on_beat")), "face_y": fy})
+    if notes: slots[0]["notes"] = notes
     return slots
 
 
@@ -210,19 +260,32 @@ def build_montage(slots, out, work, target=None, strength=.85, scans=None):
         lut = None
         if target and s["clip"] in stats:
             lut = colour_lut(stats[s["clip"]], target, os.path.join(work, f"lut_{s['i']}.cube"), strength)
-        vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30"
+        sp, hold = float(s.get("speed") or 1.0), float(s.get("hold") or 0.0)
+        vf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1"
+        if sp < .999: vf += f",setpts=PTS/{sp:.4f}"           # too-short clip: slow it down instead of shortening the edit
+        vf += ",fps=30"
+        if hold > 0: vf += f",tpad=stop_mode=clone:stop_duration={hold + .2:.3f}"   # ...then hold its last frame
         if lut: vf += f",lut3d=file='{lut.replace(os.sep, '/').replace(':', chr(92) + ':')}'"
         vf += _move_filter(s["move"], s["d"])
         o = os.path.join(work, f"shot_{s['i']:03d}.mp4"); parts.append(o)
-        subprocess.run([FF, "-v", "error", "-y", "-ss", f"{s['in']:.3f}", "-t", f"{s['d'] + .1:.3f}", "-i", s["clip"], "-an", "-vf", vf,
+        need = (s["d"] - hold) * sp + .1
+        subprocess.run([FF, "-v", "error", "-y", "-ss", f"{s['in']:.3f}", "-t", f"{need:.3f}", "-i", s["clip"], "-an", "-vf", vf,
                         "-frames:v", str(nf[s["i"]]), "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                         "-pix_fmt", "yuv420p", o], check=True)
     lst = os.path.join(work, "shots.txt")
     with open(lst, "w") as fh: fh.write("".join(f"file '{p.replace(os.sep, '/')}'\n" for p in parts))
-    total = sum(s["d"] for s in slots)
-    subprocess.run([FF, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-t", f"{total:.3f}",
-                    "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-shortest", out], check=True)
+    frames = sum(nf.values()); total = frames / 30
+    # silent track sized to the video (an INPUT length, no -shortest): trimming to the audio used to drop the last frames
+    subprocess.run([FF, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-t", f"{total:.4f}",
+                    "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", out], check=True)
     return out
+
+
+def count_frames(video):
+    """Exact number of video frames (decoded with ffmpeg - no ffprobe needed)."""
+    log = subprocess.run([FF, "-hide_banner", "-i", str(video), "-map", "0:v:0", "-f", "null", "-"], capture_output=True, text=True).stderr
+    m = re.findall(r"frame=\s*(\d+)", log)
+    return int(m[-1]) if m else None
 
 
 def grade_clip(src, lut, out):
@@ -286,21 +349,46 @@ def _lab_dist(a, b):
     return float(np.sqrt((m ** 2).sum() + .5 * (s ** 2).sum()))
 
 
+def match_cuts(want, got, tol=0.1):
+    """One-to-one: each wanted cut can be matched by at most ONE cut in the edit (and the other way round).
+    Returns (per-wanted-cut score 0..1, number matched). Full marks within tol (3 frames), fading to 0 at 2.5*tol."""
+    want, got = list(want), list(got); pairs = sorted((abs(w - g), i, j) for i, w in enumerate(want) for j, g in enumerate(got) if abs(w - g) <= 2.5 * tol)
+    sc, used_w, used_g = [0.0] * len(want), set(), set()
+    for dist, i, j in pairs:
+        if i in used_w or j in used_g: continue
+        used_w.add(i); used_g.add(j); sc[i] = 1.0 if dist <= tol else float(1 - (dist - tol) / (1.5 * tol))
+    return sc, len(used_w)
+
+
+TRANS_FAMILY = {"dissolve": "mix", "blend": "mix", "mask": "mask", "dip_to_black": "dip", "flash": "flash", "punch_in": "zoom",
+                "punch_out": "zoom", "zoom_in": "zoom", "zoom_out": "zoom", "whip_left": "whip", "whip_right": "whip",
+                "whip_up": "whip", "whip_down": "whip"}
+PLAN_FAMILY = {"dissolve": "mix", "blend": "mix", "spin_blend": "mix", "mask": "mask", "dark_wipe": "mask", "light_sweep": "mask",
+               "dip": "dip", "flash": "flash", "punch_in": "zoom", "zoom_in": "zoom", "zoom_out": "zoom", "whip_left": "whip",
+               "whip_right": "whip", "streak": "whip"}
+
+
 def closeness(tl, got, plan=None, mode="montage"):
-    """How close the remake is to the reel, 0-100 per part, plus the biggest thing to fix first."""
-    rd = max(1e-3, sum(s["d"] for s in tl["shots"])); gd = max(1e-3, got["dur"])
-    rc = np.cumsum([s["d"] for s in tl["shots"]])[:-1] / rd; gc = np.array(got["cuts"]) / gd
+    """How close the edit is to the reel, 0-100 per part, plus the biggest thing to fix first. Honest by design:
+    every reel cut needs its OWN cut in the edit (one-to-one, within ~3 frames), so one cut can't count twice."""
+    rs = [float(s["d"]) for s in tl["shots"]]; rd = max(1e-3, sum(rs)); gd = max(1e-3, got["dur"]); k = gd / rd
+    rc = list(np.cumsum(rs)[:-1] * k); gc = sorted(float(x) for x in got["cuts"])
     parts = {}
-    # rhythm: similar number of shots and shot-length pattern
-    n_r, n_g = len(rc) + 1, len(gc) + 1
-    parts["rhythm"] = round(100 * min(n_r, n_g) / max(n_r, n_g))
-    # cut timing: each reel cut (as a share of the video) matched within 3% of the length
-    missed = extra = 0
-    if len(rc):
-        hit = [bool(len(gc)) and float(np.min(np.abs(gc - c))) < .03 for c in rc]; parts["cut_timing"] = round(100 * sum(hit) / len(hit))
-        missed = len(hit) - sum(hit)
-        extra = sum(1 for c in gc if not len(rc) or float(np.min(np.abs(rc - c))) >= .03)
-    else: parts["cut_timing"] = 100 if not len(gc) else 60; extra = len(gc)
+    sc, matched = match_cuts(rc, gc, tol=max(.1, .02 * k))
+    missed, extra = len(rc) - matched, len(gc) - matched
+    parts["cut_timing"] = round(100 * sum(sc) / len(rc)) if rc else (100 if not gc else 60)
+    # rhythm: number of shots and their lengths, shot by shot
+    gs = np.sort(np.diff([0.0] + gc + [gd])); rr = np.sort(np.array(rs) * k)        # the pace: how long shots are, overall
+    qs = np.linspace(0, 1, 11); gq, rq = np.quantile(gs, qs), np.quantile(rr, qs)
+    rel = float(np.median(np.abs(gq - rq) / np.maximum(rq, 1 / 30)))
+    parts["rhythm"] = round(100 * (min(len(gs), len(rr)) / max(len(gs), len(rr))) * max(0.0, 1 - min(1.0, rel)))
+    # transitions: where the reel mixes, wipes, whips or flashes, does the edit do the same kind of thing?
+    want = [(t, TRANS_FAMILY[s.get("in")]) for t, s in zip(rc, tl["shots"][1:]) if s.get("in") in TRANS_FAMILY]
+    if want and plan is not None:
+        have = [(x["t"], PLAN_FAMILY.get(x.get("type"))) for x in plan.get("transitions", [])] + \
+               [(x["t0"], "flash") for x in plan.get("fx", []) if x.get("type") == "flash"]
+        ok = sum(1 for t, fam in want if any(abs(t - h) < .2 and f_ == fam for h, f_ in have))
+        parts["transitions"] = round(100 * ok / len(want))
     # colour: Lab distance between the reel and the result (0 = identical; 30+ = clearly different)
     if tl.get("colour_target") and got.get("colour"):
         parts["colour"] = round(max(0, 100 - 1.6 * _lab_dist(tl["colour_target"], got["colour"])))
@@ -310,9 +398,9 @@ def closeness(tl, got, plan=None, mode="montage"):
     if caps and ys:                                      # text: where the captions sit vs the reel (sizes differ per style)
         ry = float(np.median([e["y"] for e in caps])) * 1920
         parts["text"] = round(max(0, 100 - abs(float(np.median(ys)) - ry) / 6))
-    w = {"rhythm": .25, "cut_timing": .3, "colour": .25, "text": .2}
-    tot = sum(w[k] for k in parts); score = round(sum(parts[k] * w[k] for k in parts) / tot)
-    if len(rc) >= 3: score = min(score, round(35 + .65 * parts["cut_timing"]))     # missing the reel's cuts can't score high
+    w = {"rhythm": .2, "cut_timing": .35, "colour": .2, "text": .1, "transitions": .15}
+    tot = sum(w[k_] for k_ in parts); score = round(sum(parts[k_] * w[k_] for k_ in parts) / tot)
+    if rc: score = min(score, round(35 + .65 * parts["cut_timing"]))               # missing the reel's cuts can't score high
     fix = min(parts, key=parts.get)
     tips = {"rhythm": "some of the reel's shots have no visible cut in your version (two very similar moments side by side) - "
                       "add a few more different clips, or accept it: the timing itself is exact",
@@ -320,6 +408,11 @@ def closeness(tl, got, plan=None, mode="montage"):
                           "each other; more varied clips fix it. The tool already cuts frame-exact: don't re-time it by hand",
             "colour": "the clips were filmed in very different light from the reel; the match is already at full strength - "
                       "say so plainly. Clips shot in similar light get closer; don't regrade by hand",
-            "text": "caption position or size differs from the reel - set captions y / size as the reel shows"}
+            "text": "caption position or size differs from the reel - set captions y / size as the reel shows",
+            "transitions": "some of the reel's dissolves / wipes / whips are plain cuts here - keep plan_base transitions, or pin "
+                           "them with locks [{shot: n, transition: ...}]"}
+    if fix == "cut_timing" and extra and missed:
+        tips["cut_timing"] = (f"{missed} of the reel's {len(rc)} cuts land more than 3 frames away in this edit - check that the "
+                              "edit was made by remake_reel / use_preset and not re-cut afterwards")
     return {"score": score, "parts": parts, "missed_cuts": missed, "extra_cuts": extra,
             "fix_first": None if parts[fix] >= 85 else tips[fix]}
