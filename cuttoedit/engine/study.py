@@ -296,6 +296,16 @@ colour = {"saturation": round(sat_m, 2), "brightness": round(val_m, 2), "contras
           "nearest_look": look}
 
 # ---------------------------------------------------------------- 9b. shot-by-shot timeline (for "remake this reel")
+def _picture_only(frames):
+    """Crop away black bars (letterbox bands, or the padding added around landscape reels) so the colour look is
+    measured on the picture only - otherwise the bars read as 'very dark' and remakes come out muddy."""
+    st = np.stack(frames).max(axis=(0, 3))                     # brightest value each pixel ever reaches
+    rows, cols = np.where(st.max(1) > 26)[0], np.where(st.max(0) > 26)[0]
+    if len(rows) < 16 or len(cols) < 16: return frames
+    y0, y1, x0, x1 = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
+    return [f[y0:y1, x0:x1] for f in frames]
+
+
 def lab_stats(frames):
     """mean / std of L, a, b (OpenCV 0-255 Lab) over a few frames: the colour fingerprint we match clips to."""
     if not frames: return None
@@ -397,8 +407,22 @@ for e in text_events:                             # stacked lines shown together
     e["lines"] = 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12)
 text_events = text_events[:300]
 for e in text_events: e["kind"] = "title" if (e["t1"] - e["t0"] > 2.5 or e["line_px"] > 110) else "caption"
-timeline = {"shots": timeline_shots[:600], "beats": [round(float(b), 3) for b in B_[:400]],
-            "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(de[::max(1, len(de) // 24)])}
+band = None                                       # cinematic band: the picture sits in a strip on black (or a landscape reel)
+try:
+    gs = np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in de[::max(1, len(de) // 40)]])
+    fill = np.median((gs > 20).mean(axis=2), axis=0) > .25       # rows that usually hold picture (not bars, not thin text)
+    runs, st0 = [], None
+    for y, on in enumerate(list(fill) + [False]):
+        if on and st0 is None: st0 = y
+        if not on and st0 is not None: runs.append((st0, y)); st0 = None
+    if runs:
+        y0, y1 = max(runs, key=lambda r: r[1] - r[0])
+        if .2 * DH < y1 - y0 < .85 * DH:
+            band = {"aspect": round(DW / (y1 - y0), 4), "y": round((y0 + y1) / 2 / DH, 3)}
+except Exception:
+    band = None
+timeline = {"shots": timeline_shots[:600], "band": band, "beats": [round(float(b), 3) for b in B_[:400]],
+            "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(_picture_only(de[::max(1, len(de) // 24)]))}
 
 # ---------------------------------------------------------------- 10. sheets for the AI
 subprocess.run([FF, "-v", "error", "-y", "-i", src, "-vf", "fps=2,scale=150:-2,tile=8x8", "-frames:v", "1", f"{out}/contact_sheet.jpg"], check=False)
