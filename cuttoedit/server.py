@@ -403,10 +403,11 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
         slots = R.plan_slots(tl, scans, bpm if (music != "none" or snap) else None, snap, length)
         base = work / "remake.mp4"; strength = float(colour_strength)
         R.build_montage(slots, str(base), str(work), target, strength, scans)
-        got = R.measure(base); chk = R.closeness(tl, got)
+        planned = [round(float(x), 3) for x in np.cumsum([sl["d"] for sl in slots])[:-1]]   # where we cut, to the frame
+        got = R.measure(base, planned=planned); chk = R.closeness(tl, got)
         if target and chk["parts"].get("colour", 100) < 80 and strength < 1:            # self-check: fix the colour once
             strength = 1.0; R.build_montage(slots, str(base), str(work), target, strength, scans)
-            got = R.measure(base); chk = R.closeness(tl, got); fixes.append("colour match strengthened to 100%")
+            got = R.measure(base, planned=planned); chk = R.closeness(tl, got); fixes.append("colour match strengthened to 100%")
         out = _start_project_impl(str(base), remove_pauses=False)
         pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
         meta["clips"] = [str(srcs[0])]; meta["remake_of"] = ref_id; (d / "meta.json").write_text(json.dumps(meta))
@@ -440,6 +441,11 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
     plan = {"remake_of": ref_id, "transitions": trans, "fx": fx, "camera": {"drift": .015, "sway": 2},
             "look": "none" if target else "clean", "bg_dim": 0, "bg_blur": 0, "grain": .004}
     if mode == "talking": plan["camera"]["framings"] = framings
+    if tl.get("band"):                                    # the reel shows its picture as a cinematic strip on black: so do we
+        fys = ([sl.get("face_y") for sl in slots if sl.get("face_y") is not None] if mode == "montage" else
+               [float(np.nanmedian(sc["face_y"])) for sc in scans if np.isfinite(sc["face_y"]).any()])
+        src_y = float(np.clip(np.median(fys) + .02, .3, .7)) if fys else .5      # keep faces (eyes to chin) inside the band
+        plan["frame"] = {"aspect": tl["band"]["aspect"], "y": tl["band"]["y"], "src_y": round(src_y, 3)}
     if music == "none": plan["music_choice"] = "none"
     else: plan["music_bpm"] = bpm
     if cap_y: plan["caption_y_hint"] = cap_y
@@ -449,7 +455,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
                "colors": ch.get("colors", []), "media": ch.get("media") or "own clips", "extras": ch.get("extras") or "none"})
     (d / "choices.json").write_text(json.dumps(ch))
     (d / "remake.json").write_text(json.dumps({"ref_id": ref_id, "mode": mode, "work": str(work), "check": chk, "fixes": fixes,
-                                              "music": music, "bpm": bpm}))
+                                              "music": music, "bpm": bpm, "cuts": [b[0] for b in bounds]}))
     head = {"project_id": pid, "mode": mode, "shots": len(tl["shots"]), "self_check": chk, "fixed_automatically": fixes,
             "beat_synced": bool(snap and music != "none"), "colour_matched": bool(target), "plan_base": plan}
     if shots: head["shot_list"] = shots
@@ -458,7 +464,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
         "their clips cut into the reel's shots in the same order and lengths" if mode == "montage" else
         "their talking clip, with the reel's cut rhythm, transitions and colour") +
         f", and the closeness score ({chk['score']}/100" + (f"; weakest: {chk['fix_first']}" if chk.get("fix_first") else "") + ").\n"
-        "2. Build the plan from plan_base (keep remake_of, transitions, fx, camera, music, look, bg_dim/bg_blur 0 - the colour is already matched). Pick the cloned style for "
+        "2. Build the plan from plan_base (keep remake_of, transitions, fx, camera, music, look, bg_dim/bg_blur 0 - the colour is already matched; keep frame when present - it is the reel's cinematic band). Pick the cloned style for "
         "captions/graphics if one was saved, else the closest template. Put captions where the reel's stills show them (caption_y_hint, when given, is the measured height - check it against the stills).\n" + (
         "3. TEXT: the reel shows text at text_slots (times, height, size). Ask the user what the text should say (or offer "
         "short lines from their topic) and put one caption/headline per slot at those times - plain seconds work.\n"
@@ -466,7 +472,11 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
         "4. Style, fonts, colours, footage and extras are pre-answered from the reel (change any with save_choices if "
         "they ask - e.g. their brand font, a logo or their own music). Then: storyboard -> their OK -> render. After render_status says done, call "
         "compare_with_reel(project_id, ref_id) - it shows the side-by-side with the final closeness score.\n"
-        "Never reuse the reel's footage, music, logo or words - only its rhythm, colour and layout.")
+        "Never reuse the reel's footage, music, logo or words - only its rhythm, colour and layout.\n"
+        "TIMING IS ALREADY FRAME-EXACT: the montage is cut on the reel's shot lengths to the frame and the self-check confirms "
+        "each cut on the real picture. Never rebuild, re-time or re-measure the montage yourself with scripts or ffmpeg - "
+        "if a score part is low, follow its fix_first tip with this tool's own options (more clips, colour_strength, "
+        "length_s) or simply carry on: a missing cut between two similar moments is not a timing error.")
     body = out.split("NEXT:")[0]
     body = "\n".join(l for l in body.splitlines() if not l.lstrip().startswith("{\"source\""))   # no internal file paths
     return json.dumps(head, indent=1) + "\n\n" + body + "\n" + steps
@@ -1073,7 +1083,8 @@ def _compare_impl(project_id: str, plan: dict | None, ref_id: str) -> list:
             from cuttoedit.engine import remake as R
             rj = json.loads((d / "remake.json").read_text()); tl = json.loads((rd / "analysis.json").read_text())["timeline"]
             outp = Path(rj.get("output", ""))
-            got = R.measure(outp) if outp.is_file() else R.measure(d / "cut.mp4")
+            planned = rj.get("cuts") if rj.get("mode", "montage") == "montage" else None     # older remakes: detect
+            got = R.measure(outp if outp.is_file() else d / "cut.mp4", planned=planned, win=4 if outp.is_file() else 3)
             if rj.get("mode") == "talking" and not outp.is_file():
                 got["cuts"] = [f["t"] for f in (p.get("camera", {}).get("framings") or [])[1:]]
             score = R.closeness(tl, got, p, rj.get("mode", "montage")); score["measured_on"] = "final video" if outp.is_file() else "prepared clips (render for the final score)"
