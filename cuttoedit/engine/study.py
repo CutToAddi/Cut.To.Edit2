@@ -51,8 +51,9 @@ def li(t): return int(np.clip(round(t * LF), 0, len(lo) - 1))
 
 
 # ---------------------------------------------------------------- 2. cuts
-from cuttoedit.engine.cuts import scene_cuts
-cuts = scene_cuts(src, .28, dur)                     # looks inside letterbox bands; keeps 2-frame flash shots
+from cuttoedit.engine.cuts import read_edit
+EDIT = read_edit(src, dur)                           # real edit points only: camera moves are not cuts; dissolves/masks are one event
+cuts = [e["t"] for e in EDIT["events"]]
 bounds = [0.0] + cuts + [dur]; shots = np.diff(bounds)
 
 
@@ -106,8 +107,15 @@ def kind_of_cut(t):
 
 
 transitions = []
-for t in cuts:
-    k, extra = kind_of_cut(t); transitions.append({"t": t, "type": k, **extra})
+for ev in EDIT["events"]:
+    t = ev["t"]
+    if ev["type"] in ("cut", "blend"):                # a plain or soft change: is it a flash, dip, whip or zoom?
+        k, extra = kind_of_cut(t)
+        if k in ("cut", "dissolve"): k, extra = ev["type"], {}   # read_edit's frame-exact test wins over the coarse guess
+    else:
+        k, extra = ev["type"], {}
+    transitions.append({"t": t, "type": k, **extra, **({"dur": ev["dur"]} if ev.get("dur") else {}),
+                        **({"dir": ev["dir"]} if ev.get("dir") else {})})
 tcount = {}
 for tr in transitions: tcount[tr["type"]] = tcount.get(tr["type"], 0) + 1
 
@@ -321,23 +329,27 @@ def lab_stats(frames):
 try: B_ = np.array(beats, dtype=float)
 except NameError: B_ = np.array([])
 per_ = float(np.median(np.diff(B_))) if len(B_) > 4 else None
-ttype = {round(tr["t"], 2): tr for tr in transitions}
+ttype = {round(tr["t"], 3): tr for tr in transitions}
 de_ta = np.array(de_t)
 timeline_shots = []
 for k, (s0, s1) in enumerate(zip(bounds[:-1], bounds[1:])):
-    i0, i1 = li(s0) + 1, li(s1) - 1; move, zr = "still", 0.0
+    i0, i1 = li(s0) + 1, li(s1) - 1; move, zr, energy = "still", 0.0, 0.0
+    if i1 - i0 < 3 and i1 >= i0 >= 0 and i0 + 1 < len(lo_g):
+        energy = motion(lo_g[i0], lo_g[min(len(lo_g) - 1, i0 + 1)])[0]
     if i1 - i0 >= 3:
-        zs, txs, tys = [], [], []
+        zs, txs, tys, sps = [], [], [], []
         for j in range(i0, i1, max(1, (i1 - i0) // 8)):
-            sp, dx, dy, z = motion(lo_g[j], lo_g[j + 1]); zs.append(z); txs.append(dx); tys.append(dy)
+            sp, dx, dy, z = motion(lo_g[j], lo_g[j + 1]); zs.append(z); txs.append(dx); tys.append(dy); sps.append(sp)
+        energy = float(np.mean(sps)) if sps else 0.0
         zr = float(np.mean(zs)) * LF; jit = float(np.std(txs) + np.std(tys)) * 1080 / LW
         move = "push_in" if zr > 0.012 else "pull_out" if zr < -0.012 else "handheld" if jit > 3.5 else "still"
     sel = [de[j] for j in np.where((de_ta >= s0 + .05) & (de_ta <= s1 - .05))[0][:6]] or [de[int(np.argmin(np.abs(de_ta - (s0 + s1) / 2)))]]
     fidx = np.where((de_ta >= s0) & (de_ta <= s1))[0]
     has_face = bool(fidx.size and sum(1 for j in fidx if j < len(faces) and faces[j]) > fidx.size / 2)
-    tr = ttype.get(round(s0, 2), {}) if k else {}
-    timeline_shots.append({"i": k, "t0": round(float(s0), 2), "t1": round(float(s1), 2), "d": round(float(s1 - s0), 2),
-                           "in": tr.get("type", "start" if k == 0 else "cut"), "move": move, "zoom_per_s": round(zr, 3),
+    tr = ttype.get(round(s0, 3), {}) if k else {}
+    timeline_shots.append({"i": k, "t0": round(float(s0), 3), "t1": round(float(s1), 3), "d": round(float(s1 - s0), 4),
+                           "in": tr.get("type", "start" if k == 0 else "cut"), "in_dur": tr.get("dur"), "in_dir": tr.get("dir"),
+                           "move": move, "zoom_per_s": round(zr, 3), "energy": round(float(energy), 2),
                            "face": has_face, "on_beat": bool(k and per_ and len(B_) and min(abs(B_ - s0)) <= min(.08, per_ * .2)),
                            "colour": lab_stats(sel)})
 # on-screen text moments. Overlay text is pinned to the screen while the footage moves, so a box only counts when the
@@ -407,6 +419,12 @@ for e in text_events:                             # stacked lines shown together
     e["lines"] = 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12)
 text_events = text_events[:300]
 for e in text_events: e["kind"] = "title" if (e["t1"] - e["t0"] > 2.5 or e["line_px"] > 110) else "caption"
+# shot roles, the way an editor thinks: ACTION (something happens), REACTION (a calm face answering it), or a plain shot
+_en = [x.get("energy", 0) for x in timeline_shots]; _med = float(np.median(_en)) if _en else 0
+for k, x in enumerate(timeline_shots):
+    if x["energy"] > max(1.2, 1.6 * _med): x["role"] = "action"
+    elif x["face"] and x["energy"] <= max(.8, 1.1 * _med) and k and timeline_shots[k - 1].get("role") == "action": x["role"] = "reaction"
+    else: x["role"] = "shot"
 band = None                                       # cinematic band: the picture sits in a strip on black (or a landscape reel)
 try:
     gs = np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in de[::max(1, len(de) // 40)]])
@@ -421,7 +439,7 @@ try:
             band = {"aspect": round(DW / (y1 - y0), 4), "y": round((y0 + y1) / 2 / DH, 3)}
 except Exception:
     band = None
-timeline = {"shots": timeline_shots[:600], "band": band, "beats": [round(float(b), 3) for b in B_[:400]],
+timeline = {"shots": timeline_shots[:600], "band": band, "camera_moves_not_cuts": EDIT["camera_moves"][:100], "beats": [round(float(b), 3) for b in B_[:400]],
             "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(_picture_only(de[::max(1, len(de) // 24)]))}
 
 # ---------------------------------------------------------------- 10. sheets for the AI
