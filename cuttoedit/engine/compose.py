@@ -311,6 +311,7 @@ def fx_post(comp, t, fi):
         if not (a <= t <= b): continue
         k = (t - a) / max(.001, b - a)
         if ty == "flash": comp = comp + (1 - comp) * f.get("strength", .85) * (1 - k) ** 2
+        elif ty == "pulse": comp = transform(comp, 1 + f.get("strength", .05) * (1 - k) ** 2, .5)   # zoom kick on the beat
         elif ty == "bw" and f.get("layer") == "all":
             lum = (comp * np.array([.114, .587, .299], np.float32)).sum(2, keepdims=True)
             lum = np.clip((lum - .5) * f.get("contrast", 1.25) + .5, 0, 1); ramp = min(1, (t - a) / .06)
