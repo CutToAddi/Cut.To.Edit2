@@ -128,12 +128,25 @@ graphics); `save_choices(colors=[...])` ([] = style's colours). Keep captions wh
 - Simple / abstract / personal / numbers → don't ask; say "This one works best with illustrations and graphics, so
   I'll draw those." → `save_choices(media="illustrations")`.
 
+**Music - ask right after the clips, BEFORE anything is cut.** Ask:
+> "Do you have a song you want this cut to? 1. Yes - put it in Downloads and tell me the name (recommended for
+> montages)  2. Make an original track for me  3. No music - I'll add a sound in the app."
+Their song is the backbone of the edit, never a layer added at the end. Cut To Edit LISTENS FIRST (tempo, every beat,
+bars, energy, the drop, the big hits), reads their clips (moments, motion, faces, the footage's own cuts), then cuts:
+- a montage of clips (b-roll, travel, events, outfits, products) → `cut_to_music(clips, song)` INSTEAD of start_project:
+  every cut on a beat, long shots in calm parts, every 1-2 beats at the peak, a build that speeds up into the drop, a
+  hit + punch-in on the drop, zoom pulses on bar starts. Tell them in 2 lines what you heard and which part you used.
+- a talking video → `start_project` then `fit_music(project_id, song)`: the drop lands as the hook ends, edit points
+  snap to its beats, the song ducks under the voice.
+- a preset / reel remake → `use_preset(..., song=)` / `remake_reel(..., song=)`: the cut map moves onto its beats.
+Then `save_choices(music="own song")` (or "ours" / "none"). Render with music="auto" - the analysed song is already in
+the project (render refuses a raw song file that was never listened to). Only tracks they own or licensed.
+
 **Step 7 - extras.** Ask:
-> "Anything else you'd like in it? 1. No, that's everything (recommended)  2. My own music  3. My logo as a small
-> watermark  4. Photos or images - put the files in Downloads and tell me the names."
-Music → `render(music="<path>")` (only tracks they own or licensed). Logo → `add_media`, overlay
-`{"type":"watermark","src":"media:logo.png","corner":"tr","w":150,"t0":0,"t1":999}`. Photos → `add_media` + `photo`
-stickers / `broll`. `save_choices(extras="none" | "music: …, watermark: …")`.
+> "Anything else you'd like in it? 1. No, that's everything (recommended)  2. My logo as a small watermark
+> 3. Photos or images - put the files in Downloads and tell me the names."
+Logo → `add_media`, overlay `{"type":"watermark","src":"media:logo.png","corner":"tr","w":150,"t0":0,"t1":999}`.
+Photos → `add_media` + `photo` stickers / `broll`. `save_choices(extras="none" | "watermark: …")`.
 
 **Step 8 - final check and render.** If fonts/colours/media changed after the storyboard, `storyboard` once more ("Quick
 final look - all good?"). Then `render(project_id)` (no plan = the saved one), say how long, and call `render_status`
