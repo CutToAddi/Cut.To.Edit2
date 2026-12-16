@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.1 (2026-12-16): Reel remakes that match - and no more failed timing fixes
+- **Self-check fixed**: the remake already cuts on the reel's timing to the frame, but the check used to guess the cuts
+  again from the picture and missed the quiet ones (similar shots, slow zooms). It scored good remakes around 40/100 and
+  said "cuts drift", so Claude tried to re-time the video by hand and failed. Now it confirms every cut it placed on the
+  real frames (STRIDE remake: 43 -> 98, Director's Cut: 86), and tells Claude never to rebuild the timing itself.
+- **Cinematic band copied**: when the reel shows its picture as a strip on black (letterboxed or landscape reels), the
+  remake does too, framed around the person's face.
+- **Moodier, closer colour**: black bars no longer count as part of the reel's look, and the colour match can now make
+  a bright room as dark and moody as the reel (by a curve, so highlights don't clip).
+- Clearer tips when a score part is low, with no advice to do what the tool already did.
+
 ## 2.0.0 (2026-12-16): Style Mixer
 - **Six exact presets**: Digicam Recap, Director's Cut, STRIDE, One Day, Nested Photo Loop and Photo Portal (new
   `use_preset`). Your clips or photos are cut into the preset's exact cut map, with its transitions, text and colour.
