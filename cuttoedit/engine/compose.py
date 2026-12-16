@@ -497,11 +497,30 @@ def other_frame(time):
         _LK["cache"][fi] = g
     return _LK["cache"][fi]
 
-MIX_DUR = {"punch_in": .17, "portal": .6, "cutout_pop": .24, "spin_blend": .6, "streak": .9, "dark_wipe": .75, "light_sweep": 1.2, "nest": .8, "freeze_flash": .3}
+MIX_DUR = {"dissolve": .25, "mask": .3, "blend": .3, "dip": .2,   # two-sided: dur is each side of the cut
+           "punch_in": .17, "portal": .6, "cutout_pop": .24, "spin_blend": .6, "streak": .9, "dark_wipe": .75, "light_sweep": 1.2, "nest": .8, "freeze_flash": .3}
 _TRS = {}
 def mixer_transition(comp, t, tr, q, mk, fi):
     """Style Mixer transitions. q = (t - cut) / dur. Most run after the cut (0 <= q <= 1); spin_blend spans both sides."""
     ty = tr["type"]; h, w = comp.shape[:2]; key = (ty, tr["t"])
+    if ty in ("dissolve", "mask", "blend"):                       # read from the reel: a mix or a reveal across the cut
+        d_ = tr.get("dur", MIX_DUR[ty]); u = (q + 1) / 2; u = u * u * (3 - 2 * u)
+        other = other_frame(t + d_) if q < 0 else other_frame(t - d_)   # the other shot keeps moving, time-shifted
+        if other is None: return comp
+        A, B = (comp, other) if q < 0 else (other, comp)
+        if ty == "mask":                                          # the new shot is revealed from one side (or the centre)
+            yy, xx = _grid(h, w); dr = tr.get("dir", "from_left"); e = .18
+            ramp = {"from_left": xx, "from_right": -xx, "from_top": yy, "from_bottom": -yy}.get(dr)
+            if ramp is None: ramp = np.sqrt(xx * xx + yy * yy) / 1.42 * 2 - 1           # iris: centre first
+            m = np.clip((u * (2 + 2 * e) - 1 - e - ramp) / (2 * e) + .5, 0, 1)[..., None]
+            return A * (1 - m) + B * m
+        out = A * (1 - u) + B * u
+        if ty == "blend":                                         # a soft stylised move: tiny push and a touch of blur
+            qq = np.sin(np.pi * u); out = transform(out, 1 + .05 * qq, .5)
+            if qq > .2: out = cv2.GaussianBlur(out, (0, 0), 1 + 3 * qq * w / 1080)
+        return out
+    if ty == "dip":                                               # dip to black and back
+        return comp * min(1.0, abs(q)) ** 1.5
     if ty == "spin_blend":                                        # Director's Cut: curved rotating blend between two shots
         u = (q + 1) / 2; qq = np.sin(np.pi * u)
         other = other_frame(tr["t"] + .02 if q < 0 else tr["t"] - 1 / FPS)
@@ -658,7 +677,7 @@ dot[7::14, 7::14] = 1; dot = cv2.GaussianBlur(dot, (0, 0), 1.0); dot = dot / dot
 # ---------- render ----------
 cap = cv2.VideoCapture(src)
 STILLS = [float(x) for x in os.environ.get("CUTTOEDIT_STILLS", "").split(",") if x.strip()]
-start_f, end_f = int(T0 * FPS), int(T1 * FPS)
+start_f, end_f = int(round(T0 * FPS)), int(round(T1 * FPS))   # round, not floor: 13.3 s * 30 = 398.9999 -> 399 frames
 if STILLS: os.makedirs(out, exist_ok=True)
 cap.set(cv2.CAP_PROP_POS_FRAMES, start_f)
 tmpv = out + ".video.mp4"
@@ -825,7 +844,7 @@ elif plan.get("music"):
     sfx_inputs_extra = "[m]"
 else:
     sfx_inputs_extra = ""
-mix = "[v]" + sfx_inputs_extra + "".join(f"[s{i}]" for i in range(len(sfx))) + f"amix=inputs={len(sfx)+1+(1 if sfx_inputs_extra else 0)}:normalize=0:duration=first[a]"
+mix = "[v]" + sfx_inputs_extra + "".join(f"[s{i}]" for i in range(len(sfx))) + f"amix=inputs={len(sfx)+1+(1 if sfx_inputs_extra else 0)}:normalize=0:duration=first,apad[a]"   # apad: the picture sets the length
 vin = len(sfx) + 1 + (1 if sfx_inputs_extra else 0)
 args += ["-i", tmpv, "-filter_complex", ";".join(chains) + ";" + mix, "-map", f"{vin}:v", "-map", "[a]",
          "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out]
