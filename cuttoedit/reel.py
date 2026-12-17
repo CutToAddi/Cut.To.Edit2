@@ -2,7 +2,7 @@
 # Source-available under the Cut To Edit Source-Available License (see LICENSE). You may use it; you may not
 # copy, redistribute, sell or publish modified versions of this code without written permission.
 """Fetch a reel or video (Instagram, YouTube in any link form, TikTok, Facebook, X, Vimeo... any site the downloader
-knows) to the user's own computer so it can be studied and cloned.
+knows) to the user's own computer so it can be studied for structure, pacing and style.
 
 Only the video file is saved, in Cut To Edit's data folder; it is deleted after analysis. First try without any login.
 If Instagram insists on one, the AI must ASK the user before using the Instagram login from their browser; that login
@@ -138,5 +138,4 @@ def download(link: str, use_browser_login: bool = False, browser: str | None = N
 
 
 def forget(path):
-    try: Path(path).unlink()
-    except OSError: pass
+    Path(path).unlink(missing_ok=True)
