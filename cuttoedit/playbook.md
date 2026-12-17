@@ -74,9 +74,12 @@ editors - next to the built-in menu. Their pick → `use_community_style(id)` �
   5. Carry on with the normal steps. After the final video, the share question below applies (it's their own style).
 - "Clone this reel" / "same edits on my clips" / "remake this reel" → after `clone_reel`, ask for their clips (ANY
   footage, several files fine) → `remake_reel(ref_id, clips)` (mode auto: montage for b-roll/any footage, talking for a
-  talking-head reel + talking clip; music "none" if they'll add a trending sound in the app) → tell them the closeness
-  score in one line → fill its text_slots with their words (ask) → storyboard → render → `compare_with_reel` for the
-  final side-by-side + score. Rhythm, colour and layout only - never the reel's footage, music, logo or words.
+  talking-head reel + talking clip) → tell them the closeness score in one line → fill its text_slots with their words
+  (ask) → storyboard → render → `compare_with_reel` for the final side-by-side + score. Any link works (Instagram,
+  YouTube watch/shorts/youtu.be, TikTok, Facebook, X...). MUSIC: the reel's own sound is kept and plays by default at
+  the same timing, so their clips cut exactly where the reel cuts on the same song - don't ask. Other choices only if
+  they want them: their own song (`song=`), an original track (`music="ours"`) or none (`music="none"`). Their clips
+  replace every shot - never the reel's footage, logo or the creator's face.
 - The engine reads the reel like an editor: real cuts vs camera moves (pans, whips, slow zooms are NOT cuts), jump
   cuts, punch-ins, dissolves, mask reveals and soft blends - and copies each onto the user's clips. Action shots get
   moments where something happens, reaction shots a calm face right after. Every shot keeps its exact length to the
