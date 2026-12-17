@@ -23,7 +23,7 @@ Reels, Shorts and TikTok, with:
 - word-timed captions in the style you choose
 - motion graphics designed from what you actually say: counters, comparisons, checklists, app walkthroughs, logo
   reveals and more
-- an original, copyright-free soundtrack and sound effects timed to every graphic
+- an original soundtrack and sound effects timed to every graphic
 - colour grade, punch-ins, transitions and a person cut-out, so words can sit behind your head
 
 It's free, needs no API keys and no new subscription, and **your footage never leaves your computer**.
@@ -39,7 +39,7 @@ questionnaire, one question at a time, each with a recommended default so you ca
 
 | # | Step | What you do |
 |---|------|-------------|
-| 1 | **Style** | Pick one of 6 styles from a picture menu. You can also say *"help me choose"* and it recommends one from your script and clips, paste an Instagram reel link you love and it copies the look ([how](#clone-a-reel)), or describe the look you want and it builds your own style ([how](#make-your-own-style)). |
+| 1 | **Style** | Pick one of 6 styles from a picture menu. You can also say *"help me choose"* and it recommends one from your script and clips, paste an Instagram reel link you love to study its style ([how](#clone-a-reel)), or describe the look you want and it builds your own style ([how](#make-your-own-style)). |
 | 2 | **Clips and script** | Put your clip(s) in Downloads and say the names. Several takes are joined in order. It checks every line against your script. |
 | 3 | **Storyboard** | Before anything renders, you see a numbered frame for every key moment (about 1 minute). Ask for changes: *"#3 bigger"*, *"faster"*. |
 | 4 | **Fonts** | Keep the style's font or use your own font from Downloads. |
@@ -137,7 +137,7 @@ Your saved styles and projects are kept.
 | Lime Spotlight | Huge lime keyword between small white words, red warning pop-ups, a glowing ring, a red strike-through, an amber spotlight | Opinions, myth-busting, creator tips |
 | Paper & Gold | Airy natural light, one gold italic word per line, printed paper cards, a sticker of you on green felt, film-wrap sweeps | Lifestyle, study, calm storytelling |
 
-Want a different look? Paste an Instagram reel link and Cut To Edit clones its style, or pick one from
+Want a different look? Paste an Instagram reel link and Cut To Edit studies its style, or pick one from
 [Community styles](#community-styles).
 
 ### Make your own style
@@ -149,7 +149,7 @@ Pick **"Describe your own style"** in the style menu, or just say what you want:
 Cut To Edit asks up to three quick questions about anything you left out (captions, colours and mood, pace and music),
 builds the style from proven building blocks, names it, and saves it. It's in your style menu for every future video,
 first with a colour card, then with real frames from your first storyboard. You can also send a reference video and
-Cut To Edit saves its pacing, captions, graphics and sound as a new style. Love how it turned out? Share it with
+Cut To Edit saves its pacing, caption style, graphics and tempo as a new style. Love how it turned out? Share it with
 everyone (see below).
 
 ## Style Mixer (new in 2.0)
@@ -204,51 +204,23 @@ How the library works, and how to review submissions: [community/README.md](comm
 Love how another creator edits? Pick **Clone this reel** from the Cut To Edit starters (next to *Edit my video*), or
 just paste the link:
 
-> **Clone this reel onto my clips: https://www.instagram.com/reel/…**
+> **Use this reel’s pacing and style with my footage and words: https://www.instagram.com/reel/…**
 
-TikTok and YouTube Shorts links work too, and so does a video file. It works with **any footage**, not just talking to
-camera: travel clips, product shots, b-roll, a mix of everything.
+TikTok and YouTube Shorts links work too. You can also provide a local video file.
 
-### Remake it shot by shot (new in 1.8)
+### Using a reference
 
-Give it your clips and Cut To Edit copies the reel's edit, not just its look:
+1. Cut To Edit studies the structure, pacing and style on your computer. It measures shot lengths, transitions,
+   camera movement, caption placement, colour and tempo.
+2. It deletes the downloaded video after analysis. Measurements and preview stills remain for comparison.
+   If you provide a local file, the original stays untouched.
+3. Add your own footage and words. Cut To Edit selects shots from your clips and places your captions.
+   For a talking clip, it keeps your speech. You can also save just the style for another edit.
+4. Review the storyboard and compare the result side by side with the reference.
 
-- **Same rhythm, shot by shot.** Each shot is as long as the reel's, every cut, whip, zoom and flash falls in the same
-  place, the camera moves the same way, and text shows up when it does in the reel. Your best moments (sharp, steady,
-  faces where the reel has faces) fill each shot, spread across all your clips.
-- **True colour match.** It measures the reel's grade (highlight and shadow tint, colour strength, contrast) and
-  adjusts every clip to it, so your clips match the reel and each other.
-- **Cuts on the beat.** If the reel cuts to the beat, so does yours, on the beat of the soundtrack.
-- **Same shot sizes, no look-alikes.** Close-ups go where the reel has close-ups and wide shots where it has wide
-  shots, and two moments that look the same are never put side by side (a cut between them wouldn't show).
-- **Transitions that move the same way.** Whips go in the reel's direction, at its speed and length. Dissolves and
-  wipes last as long as the reel's.
-- **Text drawn the reel's way.** Colour, outline, boldness, a box behind the words, capitals, and how the words
-  appear (word by word, a pop, or a hard cut).
-- **Checks and fixes itself.** Before you see anything it scores the result against the reel, gives cuts that don't
-  show new footage, strengthens the colour if it's off, and keeps the best version. You get a "how close is it" score
-  out of 100 with the side-by-side. Ask *"are my clips right for this reel?"* first and it tells you what footage
-  would get closer. Tell it how good an edit is (*"that's an 8"*) and after 20 ratings the score learns your taste.
-  All of this runs on your computer.
-- Talking to camera? It keeps your words and copies the reel's cut rhythm, zooms, colour and caption position instead.
-
-### Or copy the style only
-
-Cut To Edit then:
-
-1. **Fetches the reel to your computer** (nothing goes through our servers).
-2. **Studies it:** every cut and what kind of transition it is (hard cut, punch-in, whip, zoom, flash, fade), camera
-   moves, how much of it is the speaker vs b-roll, split screens, where the captions sit, how big they are, their
-   colours and how many words they show, talking speed, music tempo and whether cuts land on the beat, sound
-   effects, and the colour grade.
-3. **Tells you in five plain lines** what makes that style, then saves it as a new style of your own ("Cloned: …"),
-   with a picture in the style menu so you can reuse it.
-4. **Shows a side-by-side:** the reel on top, your clip in that style underneath. Say what to change, or "looks good".
-5. **Deletes the downloaded reel.** Only the style and the reel's music are kept.
-
-**Same music as the reel.** A remake plays the reel's own song at the same timing, so your clips cut exactly where
-the reel cuts. Prefer something else? Give it your own song, ask for an original track, or none. The creator's
-footage and logo are never used: your clips replace every shot.
+**Music defaults to an original track.** You can supply a track you own or have licensed, or choose no music.
+To keep and use reference audio, explicitly confirm that you own it or have a license to use it.
+If the reference was already studied without that declaration, study it again with the declaration.
 
 **Any link works:** Instagram, YouTube (watch, Shorts, youtu.be, mobile links), TikTok, Facebook, X, Vimeo and most
 other video sites. Long videos: the first 3 minutes are used.
