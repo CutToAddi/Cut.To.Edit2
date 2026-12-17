@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.3.0 (2026-12-17): Clone a reel WITH its music, from any link
+- **Same music as the reel:** when a reel is cloned, its soundtrack is kept (only the sound; the video is still
+  deleted). `remake_reel` plays it by default at the same timing, so the user's clips cut exactly where the reel cuts
+  on the same song. In the test, all 28 STRIDE cuts were within half a frame of the reel's cuts and the sound matched
+  the reel 99.9%. A different length moves the cuts onto that song's beats. Their own song (`song=`), an original
+  track (`music="ours"`) or no music stay available. Under a talking video the reel's music ducks under the voice,
+  unless the reel's sound is mostly the creator talking.
+- **Any link works:** YouTube watch, Shorts, youtu.be, live and mobile links (regular YouTube links used to be
+  refused), Instagram share links, all TikTok forms, Facebook, X, Vimeo and most other sites. For long videos the first
+  3 minutes are used.
+- **No more fake music:** music is now detected by a steady repeating beat, so a speech-only reel no longer reports a
+  tempo and pushes beat-cuts onto it.
+
+## 2.2.0 (2026-12-16): Music first - edits are built on the user's song, not laid under it
+- **It listens before it edits:** the user's song is analysed first. It finds the tempo, moves every beat onto the real
+  hit, and finds the bars, how loud each part is, the biggest hits and the drop. Then it picks the best stretch: a
+  2-bar build, then the drop.
+- **`cut_to_music(clips, song)` (new):** the clips are cut ON the beats. Calm parts get long shots, the peak gets cuts
+  every 1-2 beats, and the 2 bars before the drop speed up (4 -> 2 -> 1 beat). The drop gets a hard cut, a white hit and
+  a punch-in. There are zoom pulses on bar starts, whips into louder parts and soft blends into calm ones. The song is
+  the soundtrack at full volume, trimmed and faded. In the test, every cut was within 16 ms of a beat and all 454
+  frames were exact.
+- **`fit_music(project_id, song)` (new), for talking videos:** the drop lands as the hook ends. B-roll, cards,
+  transitions and freezes move onto the beats, with light pulses on bar starts. The song ducks under the voice.
+- **Presets and reel remakes take `song=`:** the tool finds the stretch of the song where the cut map fits, and moves
+  each cut onto a beat or half-beat (87% of the Director's Cut cuts). Text and transitions move with their cuts.
+- **Footage that's already edited:** its own cuts are found frame-exactly, so they never show up off the beat.
+- **The music question now comes right after the clips, not at the end as an "extra".** Render refuses a song file
+  that was never listened to.
+
 ## 2.1.0 (2026-12-16): A smarter, frame-exact editing engine for every preset, style and reel remake
 **Reliability**
 - **Frame-exact:** edits now keep every frame. The Director's Cut has all 399 frames, where it used to come out at 397

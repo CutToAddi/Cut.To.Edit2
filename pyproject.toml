@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cut-to-edit"
-version = "2.1.0"
+version = "2.3.0"
 description = "AI video-editing agent for Claude Code, Claude Desktop and Codex: word-timed captions, motion graphics, story cards, sound design and original music, rendered locally."
 readme = "README.md"
 requires-python = ">=3.10,<3.14"

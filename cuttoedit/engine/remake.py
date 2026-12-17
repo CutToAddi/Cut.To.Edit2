@@ -68,6 +68,14 @@ def scan_clip(path, rate=4.0):
     motion = np.array([0.0] + [float(np.abs(g[k].astype(np.int16) - g[k - 1]).mean()) for k in range(1, len(g))])
     bright = np.array([float(x.mean()) / 255 for x in g])
     cuts = [ts[k] for k in range(1, len(g)) if motion[k] > max(28, 4 * np.median(motion) + 8)]   # scene changes inside the clip
+    if dur < 600:                                         # already-edited footage: find its own cuts frame-exactly
+        try:
+            from cuttoedit.engine.cuts import read_edit
+            ev = read_edit(str(path), dur)["events"]
+            cuts = sorted(set([round(e["t"], 3) for e in ev] + [round(e["t"] + s_ * (e.get("dur") or 0) / 2, 3)
+                                                                   for e in ev for s_ in (-1, 1) if e.get("dur")]))
+        except Exception:
+            pass
     face = np.zeros(len(fr), bool); face_y = np.full(len(fr), np.nan)
     try:
         if FACE_MODEL.exists():
@@ -162,11 +170,12 @@ def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
                 for st in np.arange(0, sc["dur"] - d, .25):
                     a, b = int(st * rate), max(int(st * rate) + 1, int((st + d) * rate))
                     if any(st < u1 and st + d > u0 for u0, u1 in sc["used"]): continue
-                    if any(st + .08 < c < st + d - .08 for c in sc["cuts"]): continue       # don't straddle a scene change
+                    if any(st + .02 < c < st + d - .02 for c in sc["cuts"]): continue       # never show the clip's own cut
                     q = float(sc["score"][a:b].mean())
                     mo = float(sc["motion"][a:b].mean())
                     q += (-.04 * mo) if s.get("move") in ("still", "push_in", "pull_out") else (.02 * min(mo, 20))
                     fc = bool(sc["face"][a:b].mean() > .5)
+                    if s.get("hit"): q += .06 * min(float(sc["motion"][a:a + 2].mean()), 20)          # moving right on the hit
                     if role == "action": q += .04 * min(mo, 20) - (.4 if mo < 2 else 0)            # something happens
                     elif role == "reaction": q += (.8 if fc else -.5) - .05 * min(mo, 20)            # a face, calm
                     elif s.get("face") is not None: q += .6 if fc == bool(s.get("face")) else -.3

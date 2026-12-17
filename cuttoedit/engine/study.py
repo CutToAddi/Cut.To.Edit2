@@ -275,11 +275,16 @@ if len(a) > sr:
     hits = sorted(set(round(i * 800 / sr, 1) for i in np.where(spec_hi > thr)[0]))
     hits = [h for k, h in enumerate(hits) if k == 0 or h - hits[k - 1] > 0.3]
     floor = float(np.percentile(dbs, 10))
-    sound = {"music_bed_likely": floor > -42, "loudness_floor_db": round(floor, 1), "speech_pauses_left_in": silences,
-             "sfx_hits_s": hits[:30], "sfx_hits_per_10s": round(len(hits) / max(dur, 1) * 10, 1)}
+    try:                                              # music = a steady repeating beat, not just room noise under talking
+        from cuttoedit.engine.beatmap import music_presence
+        mp = music_presence(src)
+    except Exception:
+        mp = {"beat_music": floor > -42, "strength": None}
+    sound = {"music_bed_likely": bool(mp["beat_music"]), "music_strength": mp.get("strength"), "loudness_floor_db": round(floor, 1),
+             "speech_pauses_left_in": silences, "sfx_hits_s": hits[:30], "sfx_hits_per_10s": round(len(hits) / max(dur, 1) * 10, 1)}
     beats = []
     try:
-        beats = beat_times(src, dur)
+        beats = beat_times(src, dur) if mp["beat_music"] else []
         if len(beats) > 4:
             per = float(np.median(np.diff(beats))); sound["music_bpm_est"] = int(round(60 / per))
             if cuts:

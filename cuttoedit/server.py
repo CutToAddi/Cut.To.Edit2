@@ -18,11 +18,14 @@ INSTRUCTIONS = (
     "starting the guided questionnaire, ALWAYS in this order, ONE question per message, plain friendly words, numbered "
     "options with a recommended default: (1) STYLE first - show_styles (picture menu + 'help me choose' + 'copy a reel I "
     "love: paste its Instagram link' + 'describe your own style'), and ask them to share clips (Downloads + file names, in script order) and the script; (2) clips -> "
-    "start_project; (3) STORYBOARD - always build the plan and show the storyboard before any full video, collect "
+    "start_project; (2b) MUSIC right away, before anything is cut: 'do you have a song you want this cut to?' - their song is "
+    "LISTENED TO FIRST and the edit is built on its beats: a montage of clips -> cut_to_music(clips, song) (instead of start_project), "
+    "a talking video -> fit_music(project_id, song), a preset / reel remake -> pass song=; never lay a song under a finished edit; "
+    "(3) STORYBOARD - always build the plan and show the storyboard before any full video, collect "
     "feedback; (4) FONTS - keep the style's or upload their own (add_font); (5) BRAND COLOURS - keep, hex codes, or from a "
     "logo (colors_from_image); (6) FOOTAGE - only if the script shows real things (history, places, medical, products, "
     "people, news) ask for stock clips/photos (find_media/add_media), otherwise say you'll use illustrations; (7) EXTRAS - "
-    "'anything else to add? your own music, a logo watermark, photos'; (8) final storyboard if anything changed, then "
+    "'anything else to add? a logo watermark, photos'; (8) final storyboard if anything changed, then "
     "render. Record every answer with save_choices - it says what is left; render refuses until every step is done. "
     "Returning users may take QUICK MODE ('same as last time', see begin_edit) but the storyboard is always compulsory. "
     "Save tokens: full plan only on the first storyboard; then quick_change / edit_plan + storyboard(frames=[...]). "
@@ -322,11 +325,14 @@ CLONE_STEPS = (
     "ref_id so the style gets a preview picture. Then save_choices(style=<that id>).\n"
     "3. EXACT COPY (default when the user wants 'the same edits'): ask for their clips (any footage - phone, camera, "
     "b-roll, talking to camera; several files are fine) and call remake_reel(ref_id, clips). It copies the reel shot by "
-    "shot (lengths, cuts, transitions, camera moves, when text shows), matches the colour, lines cuts up with the beat, "
-    "self-checks and gives a closeness score. Follow its NEXT steps.\n"
+    "shot (lengths, cuts, transitions, camera moves, when text shows), matches the colour, and plays THE REEL'S OWN MUSIC "
+    "at the same timing (reel_sound above), so their clips cut exactly where the reel cuts on the same song. Self-checks "
+    "and gives a closeness score. Follow its NEXT steps.\n"
+    "   Music: the reel's own sound is the default - don't ask. Only if they want something else: their own song "
+    "(song='<file>'), an original track (music='ours') or none (music='none').\n"
     "   STYLE ONLY (they want the look on a normal edit of their own talk): start_project as usual, then "
     "compare_with_reel(project_id, plan, ref_id) and ask 'Does this look like the reel?'.\n"
-    "Copy the STYLE only: never reuse the creator's footage, music, logo, characters or exact words.")
+    "Never put the creator's own footage, logo or face in the user's video - their clips replace the reel's shots.")
 
 
 def _study(video_path, ref_meta=None):
@@ -340,10 +346,30 @@ def _study(video_path, ref_meta=None):
     return rid, res, short
 
 
+def _keep_sound(rid, video):
+    """Keep the reel's own soundtrack (audio only) with its study, listened to like any song: so a clone can use the
+    SAME music at the SAME timing. -> short description for Claude, or None when the reel is silent."""
+    from cuttoedit.engine import beatmap as BM
+    rd = env.HOME / "refs" / rid; snd = rd / "sound.m4a"
+    r = subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-i", str(video), "-vn", "-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", str(snd)],
+                       capture_output=True)
+    if r.returncode or not snd.exists() or snd.stat().st_size < 2000:
+        snd.unlink(missing_ok=True); return None
+    mp = BM.music_presence(snd); info = {"beat_music": mp["beat_music"], "music_strength": mp["strength"], "duration": env.duration(snd)}
+    if mp["beat_music"]:
+        try: info["map"] = BM.analyse(snd)
+        except Exception: pass
+    (rd / "sound.json").write_text(json.dumps(info))
+    m = info.get("map")
+    return ("the reel's own music is kept: " + (BM.summary(m) if m else "no steady beat (ambient / voice)") +
+            " - remake_reel uses it by default, at the same timing as the reel")
+
+
 def _analyze_reference_impl(video_path: str) -> list:
     src = _resolve_video(video_path)
     rid, res, short = _study(src, {"source": str(src)})
-    return [json.dumps({"ref_id": rid, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
+    snd = _keep_sound(rid, src)
+    return [json.dumps({"ref_id": rid, "reel_sound": snd, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
 
 
 def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | None = None) -> list:
@@ -359,9 +385,11 @@ def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | 
                 "one). If they send a file instead: analyze_reference(<file name>)."]
     try:
         rid, res, short = _study(got["path"], {"link": got["url"], "creator": got.get("creator"), "handle": got.get("handle")})
+        snd = _keep_sound(rid, got["path"])
     finally:
-        reel.forget(got["path"])          # never keep someone else's video
-    head = {"ref_id": rid, "reel": {"link": got["url"], "creator": got.get("creator"), "used_browser_login": got["used_login"]}}
+        reel.forget(got["path"])          # the video itself is not kept - only its sound, for the user's remake
+    head = {"ref_id": rid, "reel": {"link": got["url"], "creator": got.get("creator"), "used_browser_login": got["used_login"]},
+            "reel_sound": snd}
     return [json.dumps({**head, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
 
 
@@ -435,7 +463,8 @@ MIX_DUR_TYPES = {"punch_in", "portal", "cutout_pop", "spin_blend", "streak", "da
                  "dissolve", "mask", "blend", "dip"}
 
 
-def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, colour_strength=.85, length=None, locks=None, keep_from=None):
+def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, colour_strength=.85, length=None, locks=None, keep_from=None,
+                 song=None):
     from cuttoedit.engine import remake as R
     rd, rm = _ref(ref_id); a = json.loads((rd / "analysis.json").read_text()); tl = a.get("timeline")
     if not tl or not tl.get("shots"):
@@ -454,8 +483,33 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
     target = tl.get("colour_target") if colour_match else None
     work = env.HOME / "remakes" / uuid.uuid4().hex[:8]; work.mkdir(parents=True)
     fixes = []
+    song_m = None; reel_sound = None
+    if song:                                              # the user's own song: listen first
+        from cuttoedit.engine import beatmap as BM
+        song_p = _resolve_file(song, SONG_EXT, "song"); song_m = BM.analyse(song_p)
+    elif music in ("reel", "auto") and (rd / "sound.m4a").exists():     # DEFAULT: the reel's own music, same timing
+        sj = json.loads((rd / "sound.json").read_text()) if (rd / "sound.json").exists() else {}
+        talky = float(a.get("speech", {}).get("talking_share") or 0) > .5 and not sj.get("beat_music")
+        if mode == "talking" and talky:                    # someone else's voice under the user's voice: no
+            fixes.append("the reel's sound is mostly the creator talking, so an original track plays under your voice instead")
+            music = "ours"
+        else:
+            reel_sound = sj; song_p = rd / "sound.m4a"
+            song_m = sj.get("map") or {"bpm": tl.get("bpm") or bpm, "beats": [], "downbeats": [], "accents": [], "drop": None,
+                                       "beat_energy": [], "duration": sj.get("duration") or 999, "beat_s": .5}
+    if reel_sound is not None and mode == "montage" and not length:
+        song_st = 0.0                                      # the reel's cut map on the reel's own song: nothing moves
+        fixes.append("the reel's own music plays at the same timing - your clips cut exactly where the reel cuts")
+    elif mode == "montage" and song_m and (song_m.get("beats") or not reel_sound):   # cuts moved onto THEIR song's beats
+        ds = [s_["d"] for s_ in tl["shots"]]
+        if length: ds = [x * float(length) / max(1e-3, sum(ds)) for x in ds]
+        song_st, new_d, song_share = align_cut_map(song_m, R.frame_exact(ds))
+        tl = {**tl, "shots": [{**s_, "d": nd, "on_beat": False} for s_, nd in zip(tl["shots"], new_d)]}
+        fixes.append(f"cuts moved onto {'the reel' if reel_sound is not None else 'your'} song's beats ({int(song_share * 100)}% on the beat)")
+    elif reel_sound is not None and mode == "montage":     # a new length on a beatless reel sound: scale, start at 0
+        song_st = 0.0
     if mode == "montage":
-        slots = R.plan_slots(tl, scans, bpm if (music != "none" or snap) else None, snap, length, locks=foot)
+        slots = R.plan_slots(tl, scans, None if song_m else (bpm if (music != "none" or snap) else None), snap, None if song_m else length, locks=foot)
         fixes += slots[0].get("notes", [])
         base = work / "remake.mp4"; strength = float(colour_strength)
         R.build_montage(slots, str(base), str(work), target, strength, scans)
@@ -509,20 +563,31 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
                [float(np.nanmedian(sc["face_y"])) for sc in scans if np.isfinite(sc["face_y"]).any()])
         src_y = float(np.clip(np.median(fys) + .02, .3, .7)) if fys else .5      # keep faces (eyes to chin) inside the band
         plan["frame"] = {"aspect": tl["band"]["aspect"], "y": tl["band"]["y"], "src_y": round(src_y, 3)}
-    if music == "none": plan["music_choice"] = "none"
+    if song_m and mode == "montage":
+        tot = sum(sl["d"] for sl in slots); info = _song_save(d, song_p, song_m, song_st, song_st + tot, lead=True, vol=1.0)
+        plan["song"] = {k: info[k] for k in ("start", "end", "bpm", "lead", "vol")}
+    elif reel_sound is not None:                           # talking remake: the reel's music under their voice, same start
+        info = _song_save(d, song_p, song_m, 0.0, min(song_m["duration"], float(meta.get("duration", 60)) + .3), lead=False, vol=.3)
+        plan["song"] = {k: info[k] for k in ("start", "end", "bpm", "lead", "vol")}
+    elif song_m:
+        _fit_music_impl(pid, song)
+    elif music == "none": plan["music_choice"] = "none"
     else: plan["music_bpm"] = bpm
     if cap_y: plan["caption_y_hint"] = cap_y
     plan["cut_times"] = [b[0] for b in bounds]
     ch = _choices(d)
     ch.update({"style": ch.get("style") or f"remake:{ref_id}", "font": ch.get("font") or "template",
                "colors": ch.get("colors", []), "media": ch.get("media") or "own clips", "extras": ch.get("extras") or "none"})
+    if song_m: ch["music"] = "the reel's sound" if reel_sound is not None else "own song"
     (d / "choices.json").write_text(json.dumps(ch))
     (d / "remake.json").write_text(json.dumps({"ref_id": ref_id, "mode": mode, "work": str(work), "check": chk, "fixes": fixes,
                                               "music": music, "bpm": bpm, "cuts": [b[0] for b in bounds],
                                               "starts": [0.0] + [b[0] for b in bounds], "trans": trans, "fx": fx,
                                               "slots": [{k_: v for k_, v in sl.items() if k_ in ("clip", "in", "d", "speed", "hold")} for sl in (shots_raw or [])],
                                               "frames": R.count_frames(d / "cut.mp4")}))
-    head = {"project_id": pid, "mode": mode, "shots": len(tl["shots"]), "self_check": chk, "fixed_automatically": fixes,
+    music_said = ("the reel's own music, same timing as the reel" if reel_sound is not None else
+                  "their own song, cuts on its beats" if song_m else "none" if music == "none" else f"an original track at {bpm} BPM")
+    head = {"project_id": pid, "mode": mode, "shots": len(tl["shots"]), "music": music_said, "self_check": chk, "fixed_automatically": fixes,
             "beat_synced": bool(snap and music != "none"), "colour_matched": bool(target), "plan_base": plan}
     if shots: head["shot_list"] = shots
     if text_slots: head["text_slots"] = text_slots
@@ -538,7 +603,8 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
         "4. Style, fonts, colours, footage and extras are pre-answered from the reel (change any with save_choices if "
         "they ask - e.g. their brand font, a logo or their own music). Then: storyboard -> their OK -> render. After render_status says done, call "
         "compare_with_reel(project_id, ref_id) - it shows the side-by-side with the final closeness score.\n"
-        "Never reuse the reel's footage, music, logo or words - only its rhythm, colour and layout.\n"
+        "Never put the reel's footage, logo or the creator's face in it - the user's clips replace every shot. The reel's own "
+        "music plays by default (music='reel'); render with music='auto' and it is used - don't add it again.\n"
         "TIMING IS ALREADY FRAME-EXACT: the montage is cut on the reel's shot lengths to the frame and the self-check confirms "
         "each cut on the real picture. Never rebuild, re-time or re-measure the montage yourself with scripts or ffmpeg - "
         "if a score part is low, follow its fix_first tip with this tool's own options (more clips, colour_strength, "
@@ -549,9 +615,9 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
 
 
 @mcp.tool()
-def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: str = "ours", colour_match: bool = True,
+def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: str = "reel", colour_match: bool = True,
                 colour_strength: float = 0.85, length_s: float | None = None, locks: list[dict] | None = None,
-                keep_from: str | None = None):
+                keep_from: str | None = None, song: str | None = None):
     """Remake a studied reel (clone_reel / analyze_reference first) on the user's OWN clips - any footage: phone, camera,
     drone, b-roll or talking to camera. Copies the reel's timeline shot by shot (each shot's length, how it starts -
     cut/whip/zoom/flash - the camera move, when text appears and where), matches the colour of every clip to the reel and
@@ -559,14 +625,17 @@ def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: 
     the reel before you show anything and returns a 0-100 closeness score.
     clips = file names in Downloads (several allowed). mode = "auto" (talking-to-camera reels + a talking clip keep the
     user's speech; otherwise a montage that fills each shot with their best moments), "montage" or "talking".
-    music = "ours" (original soundtrack at the reel's tempo) or "none" (export without music so they can add a trending
-    sound in the app). length_s = optional target length (the reel's rhythm is scaled to fit).
+    music = "reel" (DEFAULT: the reel's OWN music at the same timing - an exact clone: their clips cut where the reel cuts,
+    on the same song), "ours" (an original soundtrack at the reel's tempo) or "none" (no music, they add a sound in the
+    app). length_s = optional target length (the reel's rhythm is scaled to fit, cuts moved onto the song's beats).
     LOCKS (when the user likes a shot or transition and wants to rebuild the rest): keep_from = the earlier project_id,
     locks = [{"shot": 3}] keeps shot 3 exactly as before (footage + transition), {"shot": 3, "clip": "a.mp4", "at_s": 2.5}
     pins footage, {"shot": 5, "transition": "dissolve" | "mask" | "cut" | "keep" | any transition name} pins the
-    transition into shot 5. Unlocked shots are picked again. May return a pending task_id: then call check_task."""
+    transition into shot 5. Unlocked shots are picked again. song = the user's OWN song (file in Downloads): it is
+    listened to first and the reel's cuts are moved onto its beats (pass it here - never add a song only at render).
+    May return a pending task_id: then call check_task."""
     return _bounded("remaking the reel on your clips", _remake_impl, ref_id, clips, mode, music, colour_match, colour_strength,
-                    length_s, locks, keep_from)
+                    length_s, locks, keep_from, song)
 
 
 # ============================================================== Style Mixer: exact presets, mix-in menu, music like this
@@ -621,7 +690,7 @@ def _preset_captions(pr, texts):
     return caps
 
 
-def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks=None, keep_from=None):
+def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks=None, keep_from=None, song=None):
     from cuttoedit.engine import remake as R
     pr = _preset(preset)
     names = clips if isinstance(clips, list) else [x for x in re.split(r"\s*\|\s*|\n", str(clips)) if x.strip()]
@@ -634,6 +703,11 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
     conv = {str(a_): str(b_) for a_, b_ in zip(srcs, use)}
     scans = [R.scan_clip(p_) for p_ in use]
     durs = R.frame_exact([s_["d"] for s_ in pr["shots"]])                # the cut map on whole frames, no drift
+    song_m = song_p = None; song_share = None; old_edges = list(np.cumsum([0.0] + durs))
+    if song:                                                 # the user's own song: listen first, then put the cuts on ITS beats
+        from cuttoedit.engine import beatmap as BM
+        song_p = _resolve_file(song, SONG_EXT, "song"); song_m = BM.analyse(song_p)
+        song_st, durs, song_share = align_cut_map(song_m, durs)
     live_ix = [k for k, s_ in enumerate(pr["shots"]) if not s_.get("black")]
     live = [{"d": durs[k], "in": "cut", "move": "still", "face": None, "role": pr["shots"][k].get("role")} for k in live_ix]
     lk = {live_ix.index(n - 1) + 1: {**v, "clip": conv.get(v["clip"], v["clip"])} for n, v in foot.items() if n - 1 in live_ix}
@@ -652,6 +726,10 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
     plan["captions"] = _preset_captions(pr, texts)
     starts, acc = [], 0.0
     for sl in slots: starts.append(round(acc, 3)); acc += sl["d"]
+    if song_m:                                               # transitions, text and looks move with their cuts
+        plan = _remap_times(plan, old_edges, list(np.cumsum([0.0] + durs)))
+        info = _song_save(d, song_p, song_m, song_st, song_st + acc, lead=True, vol=1.0)
+        plan["song"] = {k: info[k] for k in ("start", "end", "bpm", "lead", "vol")}
     plan["cut_times"] = starts[1:]; plan["preset"] = pr["id"]
     if tlocks: _apply_transition_locks(plan.setdefault("transitions", []), plan.setdefault("fx", []), starts, tlocks, prev)
     frames = R.count_frames(d / "cut.mp4")
@@ -663,16 +741,19 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
     mus = dict(pr.get("music") or {}); why = None
     if music_like:
         m = _music_like_impl(music_like); mus = {"music_mood": m["music_mood"], "music_bpm": m["music_bpm"]}; why = m["why"]
-    if music == "none": plan["music_choice"] = "none"
-    else: plan.update(mus)
+    if music == "none" and not song_m: plan["music_choice"] = "none"
+    elif not song_m: plan.update(mus)
     _plan_arg(d, plan, f"preset {pr['label']}")
     ch = _choices(d)
     ch.update({"style": f"preset:{pr['id']}", "font": "preset", "colors": [], "media": "own clips", "extras": "none"})
+    if song_m: ch["music"] = "own song"
     (d / "choices.json").write_text(json.dumps(ch))
     used = sorted({Path(s_["clip"]).name for s_ in slots if s_.get("clip")})
     shown = {c.get("slot"): pr["slots"].get(c.get("slot")) for c in pr.get("text", []) if c.get("slot") and c.get("slot") not in (texts or {})}
     head = {"project_id": pid, "preset": pr["label"], "length_s": round(acc, 2), "shots": len(slots),
-            "clips_used": len(used), "music": "none" if music == "none" else f"original {mus.get('music_mood')} at {mus.get('music_bpm')} BPM",
+            "clips_used": len(used),
+            "music": (f"THEIR song - {BM.summary(song_m, (song_st, song_st + acc))}; {int(song_share * 100)}% of the cuts land on its beats"
+                      if song_m else "none" if music == "none" else f"original {mus.get('music_mood')} at {mus.get('music_bpm')} BPM"),
             "music_like": why, "example_text_still_in_use": {k: v for k, v in shown.items() if v} or None,
             "frames": {"expected": int(round(acc * 30)), "built": frames},
             "footage_notes": notes or None, "locked_shots": sorted(foot) or None}
@@ -687,7 +768,7 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
 
 @mcp.tool()
 def use_preset(preset: str, clips: str | list[str], texts: dict | None = None, music: str = "ours", music_like: str | None = None,
-               locks: list[dict] | None = None, keep_from: str | None = None):
+               locks: list[dict] | None = None, keep_from: str | None = None, song: str | None = None):
     """Edit the user's clips or photos with one of the six exact Style Mixer presets - the same cut map, timing,
     transitions, text and colour as the original: 'Digicam Recap', "Director's Cut", 'STRIDE', 'One Day',
     'Nested Photo Loop', 'Photo Portal'. clips = file names in Downloads (videos and/or photos, in story order).
@@ -698,8 +779,10 @@ def use_preset(preset: str, clips: str | list[str], texts: dict | None = None, m
     an ORIGINAL track with the same tempo and feel (nothing is copied). locks / keep_from: keep shots or transitions the
     user liked while rebuilding the rest - same as remake_reel ([{"shot": 3}] with keep_from=<earlier project_id>,
     {"shot": 3, "clip": "a.mp4", "at_s": 2}, {"shot": 5, "transition": "dissolve"}). Clips shorter than a shot are slowed
-    down / held - the preset keeps its exact length. May return a pending task_id: call check_task."""
-    return _bounded("building the preset on your clips", _preset_impl, preset, clips, texts, music, music_like, locks, keep_from)
+    down / held - the preset keeps its exact length. song = the user's OWN song (file in Downloads) to use as the
+    soundtrack: it is listened to first, the best stretch is found and the preset's cuts land on its beats.
+    May return a pending task_id: call check_task."""
+    return _bounded("building the preset on your clips", _preset_impl, preset, clips, texts, music, music_like, locks, keep_from, song)
 
 
 @mcp.tool()
@@ -710,6 +793,176 @@ def music_like(song: str) -> str:
     m = _music_like_impl(song)
     return json.dumps(m, indent=1) + ("\n\nNEXT: tell the user in one line what you measured and that the new track is original. "
                                       "Put music_mood and music_bpm in the plan (edit_plan), or pass music_like to use_preset.")
+
+
+# ------------------------------------------------------------------ MUSIC FIRST: the user's own song drives the edit
+SONG_EXT = {".mp3", ".m4a", ".wav", ".aac", ".flac", ".ogg", ".opus", ".mpeg", ".mp4", ".mov"}
+
+
+def _song_cut(src, dst, t0, t1, fade_out=.6):
+    """The chosen stretch of the song, with a tiny fade in and a clean fade out (no click, no abrupt stop)."""
+    L = max(.5, t1 - t0)
+    subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-ss", f"{t0:.4f}", "-t", f"{L + .05:.4f}", "-i", str(src), "-vn", "-ac", "2",
+                    "-ar", "48000", "-af", f"afade=t=in:d=0.015,afade=t=out:st={max(0, L - fade_out):.3f}:d={fade_out:.3f}",
+                    str(dst)], check=True)
+
+
+def _song_save(d, src, m, t0, t1, lead, vol):
+    """Keep the analysed song with the project: song.wav (the chosen stretch) + song.json (its beats on the video's clock)."""
+    _song_cut(src, d / "song.wav", t0, t1)
+    rel = lambda xs: [round(x - t0, 4) for x in xs if t0 - 1e-3 <= x < t1]
+    info = {"start": round(t0, 4), "end": round(t1, 4), "bpm": m["bpm"], "lead": bool(lead), "vol": float(vol),
+            "beats": rel(m["beats"]), "downbeats": rel(m["downbeats"]), "accents": rel(m["accents"]),
+            "drop": (round(m["drop"] - t0, 4) if m.get("drop") is not None and t0 <= m["drop"] < t1 else None),
+            "beat_energy": [e for b, e in zip(m["beats"], m["beat_energy"]) if t0 - 1e-3 <= b < t1]}
+    (d / "song.json").write_text(json.dumps(info)); return info
+
+
+def align_cut_map(m, durs, energy_weight=.3):
+    """Use the user's song for a FIXED cut map (a preset, a reel's rhythm): find where in the song the map's cuts fall
+    on the most beats, then move each cut onto the nearest beat (within 0.12 s, never shorter than 2 frames).
+    Returns (song_start, new_durations, share_of_cuts_on_beat)."""
+    from cuttoedit.engine.remake import frame_exact
+    B = np.array(m["beats"]); L = float(sum(durs)); cuts = np.cumsum(durs)[:-1]
+    best = (-1, 0.0)
+    for st in [b for b in B if b + L <= m["duration"] - .05]:
+        rel = B - st; sc = 0.0
+        for c in cuts:
+            dd = float(np.min(np.abs(rel - c))); sc += 1.0 if dd < .04 else max(0.0, 1 - (dd - .04) / .08)
+        sc = sc / max(1, len(cuts))
+        e = [x for b, x in zip(m["beats"], m["beat_energy"]) if st <= b < st + L]
+        sc += energy_weight * (float(np.mean(e)) if e else 0)
+        if m.get("drop") is not None and st <= m["drop"] < st + L: sc += .1
+        if sc > best[0]: best = (sc, float(st))
+    st = best[1]; rel = B - st; ends = list(cuts); mn = 2 / 30
+    half = np.sort(np.concatenate([rel, rel[:-1] + np.diff(rel) / 2]))     # beats and the "and" between them
+    for k, c in enumerate(cuts):
+        j = int(np.argmin(np.abs(rel - c))); q = float(rel[j])
+        if abs(q - c) > .06:
+            h = float(half[int(np.argmin(np.abs(half - c)))])
+            if abs(h - c) < abs(q - c): q = h
+        prev = ends[k - 1] if k else 0.0; nxt = cuts[k + 1] if k + 1 < len(cuts) else L
+        if abs(q - c) <= .12 and q - prev >= mn and nxt - q >= mn: ends[k] = q
+    new = frame_exact(np.diff([0.0] + ends + [L]))
+    on = sum(1 for c in np.cumsum(new)[:-1] if float(np.min(np.abs(half - c))) < .035)
+    return round(st, 4), new, round(on / max(1, len(cuts)), 2)
+
+
+def _remap_times(obj, old_edges, new_edges):
+    """Move every t / t0 / t1 in a plan along with its cuts (piecewise between the old and the new cut points)."""
+    def f(t):
+        return round(float(np.interp(t, old_edges, new_edges)), 4) if isinstance(t, (int, float)) and not isinstance(t, bool) else t
+    if isinstance(obj, dict):
+        return {k: (f(v) if k in ("t", "t0", "t1") else _remap_times(v, old_edges, new_edges)) for k, v in obj.items()}
+    if isinstance(obj, list): return [_remap_times(v, old_edges, new_edges) for v in obj]
+    return obj
+
+
+def _cut_to_music_impl(clips, song, length=None, start=None, look=None, locks=None, keep_from=None):
+    from cuttoedit.engine import remake as R, beatmap as BM
+    names = clips if isinstance(clips, list) else [x for x in re.split(r"\s*\|\s*|\n", str(clips)) if x.strip()]
+    srcs = [_resolve_video(n) for n in names]
+    if not srcs: raise ValueError("tell me which clips to use (file names in Downloads)")
+    song_p = _resolve_file(song, SONG_EXT, "song")
+    m = BM.analyse(song_p)                                # 1) listen to the music first
+    foot, tlocks, prev = _read_locks(locks, keep_from)
+    srcs += [Path(v["clip"]) for v in foot.values() if Path(v["clip"]) not in srcs]
+    scans = [R.scan_clip(p_) for p_ in srcs]              # 2) then read the clips
+    total = sum(sc["dur"] for sc in scans)
+    want = float(length) if length else float(np.clip(total * .6, 8, 30))
+    if start is not None:
+        db = np.array(m["downbeats"]); t0 = float(db[int(np.argmin(np.abs(db - float(start))))])
+        bar = 4 * m["beat_s"]; t1 = min(m["duration"], t0 + max(2, round(want / bar)) * bar)
+    else:
+        t0, t1 = BM.window(m, want)
+    cm = BM.plan_cuts(m, t0, t1)                          # 3) cut points from the music
+    slots = R.plan_slots({"shots": cm["shots"]}, scans, None, False, locks=foot)
+    notes = slots[0].get("notes", [])
+    work = env.HOME / "remakes" / uuid.uuid4().hex[:8]; work.mkdir(parents=True)
+    base = work / "music_cut.mp4"; R.build_montage(slots, str(base), str(work), None, .85, scans)
+    out = _start_project_impl(str(base), remove_pauses=False)
+    pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
+    meta["clips"] = [str(srcs[0])]; meta["cut_to_music"] = True; (d / "meta.json").write_text(json.dumps(meta))
+    info = _song_save(d, song_p, m, t0, t1, lead=True, vol=1.0)
+    starts = [0.0] + [round(float(x), 4) for x in np.cumsum([sl["d"] for sl in slots])[:-1]]
+    trans, fx = list(cm["transitions"]), list(cm["fx"])
+    if tlocks: _apply_transition_locks(trans, fx, starts, tlocks, prev)
+    energy = float(np.mean(info["beat_energy"])) if info["beat_energy"] else .5
+    plan = {"transitions": trans, "fx": fx, "camera": {"drift": .012, "sway": 1.5}, "bg_dim": 0, "bg_blur": 0, "grain": .004,
+            "look": look or ("lens_pop" if energy >= .5 else "film_warm"), "song": {k: info[k] for k in ("start", "end", "bpm", "lead", "vol")},
+            "cut_times": starts[1:], "captions": []}
+    ch = _choices(d)
+    ch.update({"style": ch.get("style") or "cut to music", "font": ch.get("font") or "template", "colors": ch.get("colors", []),
+               "media": ch.get("media") or "own clips", "extras": ch.get("extras") or "none", "music": "own song"})
+    (d / "choices.json").write_text(json.dumps(ch))
+    (d / "remake.json").write_text(json.dumps({"mode": "music", "starts": starts, "cuts": starts[1:], "trans": trans, "fx": fx,
+                                              "frames": R.count_frames(d / "cut.mp4"),
+                                              "slots": [{k_: v for k_, v in sl.items() if k_ in ("clip", "in", "d", "speed", "hold")} for sl in slots]}))
+    shots = [{"shot": s_["i"] + 1, "length_s": round(s_["d"], 3), "beats": max(1, round(s_["d"] / m["beat_s"])), "from": Path(s_["clip"]).name,
+              "at_s": s_["in"], **({"on_the_drop": True} if info["drop"] is not None and abs(starts[s_["i"]] - info["drop"]) < .02 else {}),
+              **({"role": s_["role"]} if s_.get("role") == "action" else {}), **({"speed": s_["speed"]} if s_.get("speed", 1) < 1 else {})}
+             for s_ in slots]
+    head = {"project_id": pid, "song": BM.summary(m, (t0, t1)), "length_s": round(t1 - t0, 2), "shots": len(slots),
+            "cuts_on_beat": "all", "drop_at_s": info["drop"], "pulses": sum(1 for x in fx if x["type"] == "pulse"),
+            "flashes": sum(1 for x in fx if x["type"] == "flash"), "footage_notes": notes or None, "shot_list": shots, "plan_base": plan}
+    steps = ("NEXT:\n1. Tell the user in 2-3 plain lines: you listened to their song first (tempo, where the drop is, which part "
+             "you used) and cut their clips ON its beats - long shots in the calm part, faster into the drop, a hit on the drop.\n"
+             "2. Build the plan from plan_base - keep song, transitions, fx and cut_times exactly (they sit on the beat). Add text "
+             "only if they want it (short lines that change on cut_times look best).\n3. Storyboard -> their OK -> render "
+             "(music='auto' plays THEIR song at full volume, already trimmed and faded).\nNever re-time the cuts by hand, and "
+             "never add the song again at render - it is already part of the project.")
+    return json.dumps(head, indent=1) + "\n\n" + steps
+
+
+@mcp.tool()
+def cut_to_music(clips: str | list[str], song: str, length_s: float | None = None, start_s: float | None = None,
+                 look: str | None = None, locks: list[dict] | None = None, keep_from: str | None = None):
+    """MUSIC-FIRST EDIT: the user gave their own song (or picked one) for a montage of raw clips (b-roll, travel,
+    events, products, outfits - anything that isn't one person talking to camera). Listens to the song FIRST (tempo,
+    every beat moved onto the real hit, bars, energy, the drop, the big hits), reads the clips (sharp moments, motion,
+    faces, where the action is), then cuts the clips ON the beats: long shots in calm parts, every 1-2 beats at the
+    peak, a build that speeds up into the drop, a hit + punch-in on the drop, zoom pulses on bar starts, whips into
+    louder parts. song = file name in Downloads. length_s = how long the video should be (default: fits the footage,
+    8-30 s, the best part of the song with the drop in it). start_s = use the song from about here instead. locks /
+    keep_from as in remake_reel. May return a pending task_id: then call check_task."""
+    return _bounded("listening to the song and cutting your clips to it", _cut_to_music_impl, clips, song, length_s, start_s,
+                    look, locks, keep_from)
+
+
+def _fit_music_impl(project_id, song, start=None, vol=.3):
+    """A song under a TALKING video: the words decide the length, the song is placed so its drop lands right after
+    the hook, and the plan's edit points (b-roll, cards, transitions, freezes) move onto its beats at render."""
+    from cuttoedit.engine import beatmap as BM
+    d, meta = _project(project_id); dur = float(meta["duration"])
+    song_p = _resolve_file(song, SONG_EXT, "song"); m = BM.analyse(song_p)
+    words = json.loads((d / "words.json").read_text()) if (d / "words.json").exists() else []
+    lo_h, hi_h = 1.5, max(2.0, min(5.0, dur * .4))       # the hook: first sentence end in the opening seconds
+    hook = next((w["t1"] for w in words if lo_h <= w["t1"] <= hi_h and str(w.get("w", w.get("word", ""))).rstrip().endswith((".", "?", "!", ","))), None)
+    if hook is None:                                      # no punctuation there: the longest pause in that range
+        gaps = [(words[i + 1]["t0"] - words[i]["t1"], words[i]["t1"]) for i in range(len(words) - 1) if lo_h <= words[i]["t1"] <= hi_h]
+        hook = max(gaps)[1] if gaps else min(3.0, dur * .3)
+    if start is not None: t0 = float(start)
+    elif m.get("drop") is not None and m["drop"] - hook >= 0 and m["drop"] - hook + dur <= m["duration"]:
+        t0 = m["drop"] - hook                            # the drop lands right as the hook ends
+    else:
+        t0 = BM.window(m, min(dur, m["duration"] - .1))[0]
+    t1 = min(m["duration"], t0 + dur + .3)
+    info = _song_save(d, song_p, m, t0, t1, lead=False, vol=float(vol))
+    ch = _choices(d); ch["music"] = "own song"; ch["changed_at"] = time.time(); (d / "choices.json").write_text(json.dumps(ch))
+    return {"project_id": project_id, "song": BM.summary(m, (t0, t1)), "drop_lands_at_s": info["drop"], "hook_ends_at_s": round(hook, 2),
+            "NEXT": "Tell the user in one line where the song sits (the drop lands as the hook ends). Edit points snap to its beats "
+                    "and beat pulses are added at render; the song plays under their voice and ducks when they talk. Show the "
+                    "storyboard, then render with music='auto' (it uses THEIR song)."}
+
+
+@mcp.tool()
+def fit_music(project_id: str, song: str, start_s: float | None = None, volume: float = 0.3):
+    """MUSIC FIRST for a TALKING video (start_project already done): the user gave their own song. Listens to it first
+    (beats, bars, energy, the drop), places it so the drop lands as the hook ends, and makes the edit move with it:
+    b-roll, cards, transitions and freezes snap onto its beats, plus small zoom pulses on bar starts at the loud parts.
+    Call this as soon as they give the song - before the storyboard. volume = how loud under the voice (it also ducks
+    when they speak)."""
+    return json.dumps(_fit_music_impl(project_id, song, start_s, volume), indent=1)
 
 
 MIX_MENU = {
@@ -1131,11 +1384,12 @@ def analyze_reference(video_path: str):
 
 @mcp.tool()
 def clone_reel(link: str, use_browser_login: bool = False, browser: str | None = None):
-    """The user pasted an Instagram reel link (TikTok / YouTube Shorts links work too) and wants their video edited in
-    that style. Downloads the reel to THEIR computer, studies it in depth (same as analyze_reference), deletes the
-    download, and returns the measurements, sheets to look at and a ref_id. Use it the moment a reel link appears - no
-    need to ask first. Leave use_browser_login false: if Instagram needs a login, this tells you to ASK the user, and only
-    after a clear yes call again with use_browser_login=true. Clones the STYLE only, never the content.
+    """The user pasted a reel / video link - Instagram, YouTube (any link: watch, shorts, youtu.be, mobile), TikTok,
+    Facebook, X, Vimeo or most other sites - and wants their video edited like it. Downloads it to THEIR computer, studies
+    it in depth (same as analyze_reference), keeps the reel's MUSIC for the remake (same song, same timing), deletes the
+    video, and returns the measurements, sheets to look at and a ref_id. Use it the moment a link appears - no need to ask
+    first. Leave use_browser_login false: if Instagram needs a login, this tells you to ASK the user, and only after a
+    clear yes call again with use_browser_login=true.
     May return a pending task_id: then call check_task."""
     return _bounded("fetching and studying the reel", _clone_reel_impl, link, use_browser_login, browser)
 
@@ -1752,13 +2006,30 @@ def _render_job(jid, d, p, holds, music, output):
             _run("extend", src, plan_path, d / "holds.json", d / "ext")
             src, plan_path = d / "ext" / "ext.mp4", d / "ext" / "plan_ext.json"; p = json.loads(plan_path.read_text())
         dur = env.duration(src)
+        sj = d / "song.json"
+        if music != "none" and sj.exists() and (d / "song.wav").exists():     # the user's own song, analysed at the start
+            S = json.loads(sj.read_text()); music = "song"
+            p.update(music_file=str(d / "song.wav"), music_vol=1.0 if S.get("lead") else float(S.get("vol", .3)))
+            if not S.get("lead"):                         # talking video: the edit moves with the song
+                J["stage"] = "putting the edit on the beat"
+                from cuttoedit.engine.beats import snap
+                p = snap(p, S["beats"], .2)
+                busy = [(x["t0"], x.get("t1", x["t0"] + .12)) for x in p.get("fx", [])]
+                E = S.get("beat_energy", []); B = S["beats"]
+                for k, db in enumerate(S["downbeats"]):
+                    j = min(range(len(B)), key=lambda i: abs(B[i] - db)) if B else None
+                    if j is None or k % 2 or (E and E[j] < .55) or db > dur - .3: continue
+                    if any(a - .1 <= db <= b + .1 for a, b in busy): continue
+                    p.setdefault("fx", []).append({"t0": round(db, 3), "t1": round(db + .2, 3), "type": "pulse", "strength": .03})
+                if S.get("drop") is not None and S["drop"] < dur - .2:
+                    p.setdefault("fx", []).append({"t0": round(S["drop"] - .02, 3), "t1": round(S["drop"] + .12, 3), "type": "flash", "strength": .5})
         if music == "auto":
             J["stage"] = "composing music"
             relief = [c for c in p.get("captions", []) if c.get("music_relief")]
             if relief and "music_relief_at" not in p: p["music_relief_at"] = relief[0]["t0"]
             plan_path.write_text(json.dumps(p)); _run("music", plan_path, dur, d / "music.wav")
             p.update(music_file=str(d / "music.wav"), music_vol=p.get("music_vol", 0.32))
-        elif music and music != "none":
+        elif music and music not in ("none", "song"):
             p.update(music_file=str(Path(music).expanduser()), music_vol=p.get("music_vol", 0.25))
         if p.get("snap_to_beat") and p.get("music_file"):          # podcast style: cuts land on the music beat
             J["stage"] = "finding the beat"
@@ -1785,7 +2056,7 @@ def _render_job(jid, d, p, holds, music, output):
             pass
         try:                                     # remember the user's choices for 'same as last time' next edit
             prof = _profile(); prof["renders"] = prof.get("renders", 0) + 1
-            prof["last_choices"] = {k: v for k, v in _choices(d).items() if k in ("style", "font", "colors", "media", "extras", "notes")}
+            prof["last_choices"] = {k: v for k, v in _choices(d).items() if k in ("style", "font", "colors", "media", "extras", "notes", "music")}
             (env.HOME / "profile.json").write_text(json.dumps(prof, indent=1))
         except Exception:
             pass
@@ -1800,23 +2071,28 @@ def _choices(d):
 
 @mcp.tool()
 def save_choices(project_id: str, style: str = "", font: str = "", colors: list[str] | None = None, media: str = "",
-                 extras: str = "", notes: str = "", same_as_last: bool = False) -> str:
+                 extras: str = "", notes: str = "", same_as_last: bool = False, music: str = "") -> str:
     """Record the user's answers from the guided questionnaire (call after each answer; empty fields stay as they were).
     style: template id they picked, or "auto:<id>" when they asked you to choose. font: "template" or the font name.
     colors: hex list, or [] to keep the style's. media: "illustrations", "none" or the media:<names> you added.
-    extras: "none" or what they added (e.g. "music: media:song.mp3", "watermark: media:logo.png").
+    music: "ours" (an original track), "none" (they'll add a sound in the app), or "own song" - their own song is never
+    just an extra: cut_to_music / fit_music / song= LISTEN to it first and build the edit on its beats.
+    extras: "none" or what they added (e.g. "watermark: media:logo.png").
     same_as_last=true (returning users who said 'same as last time') fills every answer from their last video.
     The storyboard is tracked automatically when you call storyboard. Returns what is still left to ask, in order."""
     d, meta = _project(project_id); c = _choices(d); changed = False
     if same_as_last:                     # returning user said "same as last time": fill everything from their last video
         last = _profile().get("last_choices") or {}
         if not last: return "No previous edit saved for this user - run the full questionnaire."
-        for k in ("style", "font", "media", "extras"):
-            if last.get(k) and not c.get(k): c[k] = last[k]
+        for k in ("style", "font", "media", "extras", "music"):
+            if last.get(k) and not c.get(k) and not (k == "music" and str(last[k]).startswith("own")): c[k] = last[k]
         if "colors" in last and "colors" not in c: c["colors"] = last["colors"]
         c["quick_mode"] = True
     defaults = {"font": "template", "media": "illustrations", "extras": "none"}
-    for k, v in (("style", style), ("font", font), ("media", media), ("extras", extras), ("notes", notes)):
+    if music == "own song" and not (d / "song.json").exists():
+        return ("Not saved: their song hasn't been listened to yet. Call fit_music(project_id, song) for a talking video, or "
+                "cut_to_music(clips, song) for a montage - the edit is built on its beats, not laid underneath.")
+    for k, v in (("style", style), ("font", font), ("media", media), ("extras", extras), ("notes", notes), ("music", music)):
         if not v: continue
         if k == "style" and c.get("style") not in (None, v): changed = True           # restyled after a storyboard
         if k in defaults and v not in (defaults[k], "none"): changed = True          # their own font / footage / extras
@@ -1833,11 +2109,15 @@ def save_choices(project_id: str, style: str = "", font: str = "", colors: list[
 def _todo(c):
     todo = []
     if not c.get("style"): todo.append("STYLE: show_styles - pick a number / 'help me choose' / send a video to copy / describe their own style")
+    if not c.get("music"): todo.append("MUSIC (ask right after the clips, BEFORE the storyboard): 'Do you have a song you want this cut to? "
+                                       "Put it in Downloads and tell me the name - or I make an original track, or none (add a sound in the app).' "
+                                       "Their song -> cut_to_music (montage of clips) / fit_music (talking video) / song= (preset, remake) FIRST, "
+                                       "then save_choices(music='own song'); otherwise save_choices(music='ours' or 'none')")
     if not c.get("storyboard_at"): todo.append("STORYBOARD: write the plan, call storyboard, walk through it and get their OK")
     if not c.get("font"): todo.append("FONTS: keep the style's font or upload their own .ttf/.otf (add_font)")
     if "colors" not in c: todo.append("BRAND COLOURS: keep the style's, hex codes, or from a logo (colors_from_image)")
     if not c.get("media"): todo.append("FOOTAGE: if the script shows real things ask for stock clips/photos (find_media/add_media); otherwise tell them you'll use illustrations and save media='illustrations'")
-    if not c.get("extras"): todo.append("EXTRAS: 'Anything else to add? Your own music, a logo watermark, photos - put them in Downloads and tell me the names, or say no.'")
+    if not c.get("extras"): todo.append("EXTRAS: 'Anything else to add? A logo watermark, photos - put them in Downloads and tell me the names, or say no.'")
     if c.get("storyboard_at") and c.get("changed_at", 0) > c["storyboard_at"]: todo.append("FINAL STORYBOARD: fonts/colours/footage/extras changed after the last storyboard - show it again and get their OK")
     elif c.get("storyboard_at") and c.get("pending_frames"):
         pf = c["pending_frames"]
@@ -1860,6 +2140,11 @@ def render(project_id: str, plan: dict | None = None, holds: list[dict] | None =
                 "record each answer with save_choices:\n- " + "\n- ".join(missing))
     p, warn = _prepare_plan(plan, words, d); hl = _resolve(holds or [], words)
     if music == "auto" and p.get("music_choice") == "none": music = "none"
+    if music not in ("auto", "none") and not (d / "song.json").exists():
+        return ("NOT RENDERED - that's the user's own song, and Cut To Edit must LISTEN to it before editing, not lay it "
+                "underneath at the end. Call fit_music(project_id, song) for a talking video (or cut_to_music(clips, song) "
+                "for a montage of clips), show the storyboard again, then render with music='auto'.")
+    if music not in ("auto", "none"): music = "auto"          # the analysed song in the project is used
     for h in hl:
         h["at"] = float(h["at"]); h["exact"] = True
         if not any(c["t0"] < h["at"] < c["t1"] for c in p.get("cards", [])) and h["at"] < meta["duration"] - 0.1:

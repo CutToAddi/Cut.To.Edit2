@@ -1,7 +1,8 @@
 # Cut To Edit - Copyright (c) 2026 Prasheek Kamble. All rights reserved.
 # Source-available under the Cut To Edit Source-Available License (see LICENSE). You may use it; you may not
 # copy, redistribute, sell or publish modified versions of this code without written permission.
-"""Fetch an Instagram reel (or a TikTok / YouTube Shorts link) to the user's own computer so its style can be studied.
+"""Fetch a reel or video (Instagram, YouTube in any link form, TikTok, Facebook, X, Vimeo... any site the downloader
+knows) to the user's own computer so it can be studied and cloned.
 
 Only the video file is saved, in Cut To Edit's data folder; it is deleted after analysis. First try without any login.
 If Instagram insists on one, the AI must ASK the user before using the Instagram login from their browser; that login
@@ -14,8 +15,10 @@ from urllib.parse import urlsplit
 from cuttoedit import env
 
 REELS = env.HOME / "refs" / "reels"
-_IG = re.compile(r"^https?://(?:www\.|m\.)?instagram\.com/(?:[A-Za-z0-9_.]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{5,})", re.I)
-_OTHER = re.compile(r"^https?://(?:www\.|vm\.|vt\.|m\.)?(tiktok\.com|youtube\.com/shorts|youtu\.be)/", re.I)
+_IG = re.compile(r"^https?://(?:www\.|m\.)?instagram\.com/(?:share/)?(?:[A-Za-z0-9_.]+/)?(reel|reels|p|tv)/([A-Za-z0-9_-]{5,})", re.I)
+_YT = re.compile(r"^https?://(?:www\.|m\.|music\.)?(?:youtube\.com/(?:shorts/|live/|embed/|watch\?(?:.*&)?v=)|youtu\.be/)([A-Za-z0-9_-]{6,})", re.I)
+_OTHER = re.compile(r"^https?://(?:[a-z0-9-]+\.)*(tiktok\.com|facebook\.com|fb\.watch|x\.com|twitter\.com|vimeo\.com|"
+                    r"pinterest\.[a-z.]+|pin\.it|snapchat\.com|threads\.(?:net|com)|likee\.video|triller\.co)/", re.I)
 BROWSERS = ["chrome", "edge", "firefox", "brave", "safari", "chromium", "opera", "vivaldi"]
 
 
@@ -32,10 +35,16 @@ def parse(link: str):
     if m:
         kind = "reel" if m.group(1).lower() in ("reel", "reels") else m.group(1).lower()
         return f"https://www.instagram.com/{kind}/{m.group(2)}/", m.group(2), "instagram"
-    if _OTHER.match(s):
-        u = urlsplit(s); vid = re.sub(r"[^A-Za-z0-9_-]", "", (u.path.rstrip("/").split("/") or ["x"])[-1])[:40] or "clip"
-        return s.split("#")[0], vid, u.netloc.split(".")[-2]
-    raise ValueError("that doesn't look like an Instagram reel link. It should look like instagram.com/reel/ABC123")
+    m = _YT.match(s)
+    if m:                                              # every YouTube form: watch, shorts, youtu.be, live, mobile, music
+        return f"https://www.youtube.com/watch?v={m.group(1)}", m.group(1), "youtube"
+    u = urlsplit(s)
+    if not u.netloc or "." not in u.netloc:
+        raise ValueError("that doesn't look like a link. Paste the reel / video link (Instagram, YouTube, TikTok...) or put the "
+                         "video file in Downloads and tell me its name")
+    vid = re.sub(r"[^A-Za-z0-9_-]", "", (u.path.rstrip("/").split("/") or ["x"])[-1])[:40] or "clip"
+    site = (_OTHER.match(s).group(1).split(".")[0] if _OTHER.match(s) else u.netloc.split(".")[-2]).lower()
+    return s.split("#")[0], vid, site                  # anything else: let the downloader try (it knows 1000+ sites)
 
 
 def _opts(out_tmpl, browser=None):
@@ -46,6 +55,11 @@ def _opts(out_tmpl, browser=None):
     try:  # Instagram now expects a real-browser fingerprint (needs curl_cffi)
         from yt_dlp.networking.impersonate import ImpersonateTarget
         o["impersonate"] = ImpersonateTarget.from_str("chrome")
+    except Exception:
+        pass
+    try:  # long YouTube videos: the first 3 minutes are plenty to read a style (and keep downloads fast)
+        from yt_dlp.utils import download_range_func
+        o["download_ranges"] = download_range_func(None, [(0, 180)])
     except Exception:
         pass
     if browser: o["cookiesfrombrowser"] = (browser,)
