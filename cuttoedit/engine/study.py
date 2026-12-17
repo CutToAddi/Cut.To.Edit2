@@ -112,10 +112,15 @@ for ev in EDIT["events"]:
     if ev["type"] in ("cut", "blend"):                # a plain or soft change: is it a flash, dip, whip or zoom?
         k, extra = kind_of_cut(t)
         if k in ("cut", "dissolve"): k, extra = ev["type"], {}   # read_edit's frame-exact test wins over the coarse guess
+        mo = ev.get("motion") or {}
+        if k in ("cut", "blend") and mo.get("dir", "none") != "none" and mo.get("speed", 0) > .12:
+            k, extra = "whip_" + mo["dir"], {"strength": round(min(1.0, mo["speed"] / .3), 2)}   # the picture flew: a whip
+        elif k.startswith("whip_") and mo.get("dir", "none") != "none":
+            k, extra = "whip_" + mo["dir"], {"strength": round(min(1.0, max(.3, mo.get("speed", 0) / .3)), 2)}
     else:
         k, extra = ev["type"], {}
     transitions.append({"t": t, "type": k, **extra, **({"dur": ev["dur"]} if ev.get("dur") else {}),
-                        **({"dir": ev["dir"]} if ev.get("dir") else {})})
+                        **({"dir": ev["dir"]} if ev.get("dir") else {}), **({"motion": ev["motion"]} if ev.get("motion") else {})})
 tcount = {}
 for tr in transitions: tcount[tr["type"]] = tcount.get(tr["type"], 0) + 1
 
@@ -319,6 +324,29 @@ def _picture_only(frames):
     return [f[y0:y1, x0:x1] for f in frames]
 
 
+def _distinct_looks(fps_):
+    """How many different-LOOKING shots the reel is built from (a viewer would call two shots 'the same' above .6)."""
+    try:
+        from cuttoedit.engine.looks import alike
+        reps = []
+        for f in fps_:
+            if not any(alike(f, r) > .6 for r in reps): reps.append(f)
+        return len(reps)
+    except Exception:
+        return None
+
+
+def _colour_target(frames):
+    """The reel's colour, picture only: averages (old remakes), the full curve shape (Colour Matcher 2.0) and finish."""
+    pic = _picture_only(frames); out = lab_stats(pic)
+    try:
+        from cuttoedit.engine.looks import lab_quantiles, finish
+        out["q"] = lab_quantiles(pic); out["finish"] = finish(pic)
+    except Exception:
+        pass
+    return out
+
+
 def lab_stats(frames):
     """mean / std of L, a, b (OpenCV 0-255 Lab) over a few frames: the colour fingerprint we match clips to."""
     if not frames: return None
@@ -336,7 +364,7 @@ except NameError: B_ = np.array([])
 per_ = float(np.median(np.diff(B_))) if len(B_) > 4 else None
 ttype = {round(tr["t"], 3): tr for tr in transitions}
 de_ta = np.array(de_t)
-timeline_shots = []
+timeline_shots = []; _shot_fps = []
 for k, (s0, s1) in enumerate(zip(bounds[:-1], bounds[1:])):
     i0, i1 = li(s0) + 1, li(s1) - 1; move, zr, energy = "still", 0.0, 0.0
     if i1 - i0 < 3 and i1 >= i0 >= 0 and i0 + 1 < len(lo_g):
@@ -352,8 +380,22 @@ for k, (s0, s1) in enumerate(zip(bounds[:-1], bounds[1:])):
     fidx = np.where((de_ta >= s0) & (de_ta <= s1))[0]
     has_face = bool(fidx.size and sum(1 for j in fidx if j < len(faces) and faces[j]) > fidx.size / 2)
     tr = ttype.get(round(s0, 3), {}) if k else {}
-    timeline_shots.append({"i": k, "t0": round(float(s0), 3), "t1": round(float(s1), 3), "d": round(float(s1 - s0), 4),
+    fh = [faces[j][3] for j in fidx if j < len(faces) and faces[j]]
+    try:                                               # shot size the way an editor names it: close / medium / wide / detail
+        from cuttoedit.engine.looks import shot_size
+        mid = sel[len(sel) // 2]; rows = np.where(mid.max(axis=(1, 2)) > 26)[0]
+        pic = mid[rows[0]:rows[-1] + 1] if len(rows) > 20 else mid
+        size = shot_size(pic, float(np.median(fh)) * DH / max(1, pic.shape[0]) if fh and has_face else None)
+    except Exception:
+        size = None
+    try:
+        from cuttoedit.engine.looks import fingerprint
+        _shot_fps.append(fingerprint(sel[len(sel) // 2]))
+    except Exception:
+        pass
+    timeline_shots.append({"size": size, "i": k, "t0": round(float(s0), 3), "t1": round(float(s1), 3), "d": round(float(s1 - s0), 4),
                            "in": tr.get("type", "start" if k == 0 else "cut"), "in_dur": tr.get("dur"), "in_dir": tr.get("dir"),
+                           "in_motion": tr.get("motion"),
                            "move": move, "zoom_per_s": round(zr, 3), "energy": round(float(energy), 2),
                            "face": has_face, "on_beat": bool(k and per_ and len(B_) and min(abs(B_ - s0)) <= min(.08, per_ * .2)),
                            "colour": lab_stats(sel)})
@@ -411,17 +453,31 @@ for k, (t, f, b) in enumerate(tframes_pinned):
         tr = next((x for x in live if (_iou(x["box"], r) > .3 or _near(x["box"], r)) and x["last"] == k - 1), None)
         if tr is None: tr = {"t0": t, "k0": k, "boxes": []}; tracks.append(tr)
         if tr["boxes"] and tr["last"] == k: continue
-        tr["boxes"].append(r); tr["box"] = r; tr["last"] = k; tr["t1"] = t + step_t; nxt_live.append(tr)
+        tr["boxes"].append(r); tr.setdefault("ks", []).append(k); tr["box"] = r; tr["last"] = k; tr["t1"] = t + step_t; nxt_live.append(tr)
     live = nxt_live
 text_events = []
 for tr in tracks:
     if len(tr["boxes"]) < 3: continue             # under ~3 samples = footage detail, not an overlay
     B = np.array(tr["boxes"], float); x0, y0 = np.median(B[:, 0]), np.median(B[:, 1]); w, h = np.median(B[:, 2]), np.median(B[:, 3])
+    style = None
+    try:                                           # Type Matcher: colour, outline, weight, plate, capitals, animation
+        from cuttoedit.engine.looks import text_style, merge_styles
+        pick = np.linspace(0, len(tr["boxes"]) - 1, min(3, len(tr["boxes"]))).round().astype(int)
+        style = merge_styles([text_style(tframes_pinned[tr["ks"][i]][1], tr["boxes"][i]) for i in pick])
+        if style:
+            ws = B[:, 2]; hs = B[:, 3]
+            style["anim"] = ("word" if len(ws) >= 3 and ws[min(2, len(ws) - 1)] > 1.3 * ws[0] else
+                             "pop" if hs[0] > 1.15 * np.median(hs) else "cut")
+    except Exception:
+        style = None
     text_events.append({"t0": round(float(tr["t0"]), 2), "t1": round(float(tr["t1"]), 2), "y": round((y0 + h / 2) / DH, 3),
-                        "x": round((x0 + w / 2) / DW, 3), "w": round(w / DW, 3), "line_px": int(h / DH * 1920), "lines": 1})
+                        "x": round((x0 + w / 2) / DW, 3), "w": round(w / DW, 3), "line_px": int(h / DH * 1920), "lines": 1,
+                        "style": style})
+    if style and style.get("lines", 1) > 1:                  # a block of 2+ lines: per-line size, like the reel's type
+        text_events[-1]["lines"] = style["lines"]; text_events[-1]["line_px"] = int(h / DH * 1920 / style["lines"])
 text_events.sort(key=lambda e: e["t0"])
 for e in text_events:                             # stacked lines shown together = one block
-    e["lines"] = 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12)
+    e["lines"] = max(e.get("lines", 1), 1 + sum(1 for o in text_events if o is not e and abs(o["t0"] - e["t0"]) < .3 and 0 < abs(o["y"] - e["y"]) < .12))
 text_events = text_events[:300]
 for e in text_events: e["kind"] = "title" if (e["t1"] - e["t0"] > 2.5 or e["line_px"] > 110) else "caption"
 # shot roles, the way an editor thinks: ACTION (something happens), REACTION (a calm face answering it), or a plain shot
@@ -445,7 +501,8 @@ try:
 except Exception:
     band = None
 timeline = {"shots": timeline_shots[:600], "band": band, "camera_moves_not_cuts": EDIT["camera_moves"][:100], "beats": [round(float(b), 3) for b in B_[:400]],
-            "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": lab_stats(_picture_only(de[::max(1, len(de) // 24)]))}
+            "bpm": sound.get("music_bpm_est"), "text": text_events, "colour_target": _colour_target(de[::max(1, len(de) // 24)]),
+            "looks": _distinct_looks(_shot_fps)}
 
 # ---------------------------------------------------------------- 10. sheets for the AI
 subprocess.run([FF, "-v", "error", "-y", "-i", src, "-vf", "fps=2,scale=150:-2,tile=8x8", "-frames:v", "1", f"{out}/contact_sheet.jpg"], check=False)
