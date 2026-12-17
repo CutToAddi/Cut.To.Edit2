@@ -187,3 +187,20 @@ def plan_cuts(m, t0, t1):
                 fx.append({"t0": round(a - t0, 3), "t1": round(a - t0 + .15, 3), "type": "pulse", "strength": .035})
     fx.sort(key=lambda x: x["t0"]); trans.sort(key=lambda x: x["t"])
     return {"shots": shots, "fx": fx, "transitions": trans, "cut_times": [round(x, 4) for x in rel[1:-1]]}
+
+
+def music_presence(path, seconds=120):
+    """Is there MUSIC with a beat (not just talking or room noise)? Music repeats: its hits come back at a steady
+    period, so the onset pattern matches itself one and two beats later. Speech and noise don't.
+    -> {"beat_music": bool, "strength": 0..1}"""
+    x = _load(path, seconds)
+    if len(x) < SR * 3: return {"beat_music": False, "strength": 0.0}
+    on, low, _ = _onsets(x); best = 0.0
+    for env in (on, low):
+        e = env - np.convolve(env, np.ones(43) / 43, "same"); e = e - e.mean()
+        ac = np.correlate(e, e, "full")[len(e) - 1:]; ac = ac / (ac[0] + 1e-9)
+        lo, hi = int(.28 * FPS_A), int(1.1 * FPS_A)
+        if hi >= len(ac) // 2: continue
+        k = lo + int(np.argmax(ac[lo:hi])); s1, s2 = float(ac[k]), float(ac[min(len(ac) - 1, 2 * k)])
+        best = max(best, min(s1, s2 + .1))                # strong at one beat AND still there two beats later
+    return {"beat_music": best >= .3, "strength": round(best, 2)}
