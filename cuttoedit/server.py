@@ -393,7 +393,7 @@ def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | 
     return [json.dumps({**head, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
 
 
-WHIP = {"whip_left": "whip_left", "whip_right": "whip_right", "whip_up": "whip_left", "whip_down": "whip_right",
+WHIP = {"whip_left": "whip_left", "whip_right": "whip_right", "whip_up": "whip_up", "whip_down": "whip_down",
         "zoom_in": "zoom_in", "zoom_out": "zoom_out"}
 
 
@@ -402,7 +402,11 @@ def _remake_plan_bits(tl, bounds, words=None):
     trans, fx = [], []
     for b in bounds:                                       # (t, type) or (t, type, {dur, dir}) from the reel's shot list
         t, ty = b[0], b[1]; ex = b[2] if len(b) > 2 and b[2] else {}
-        if ty in WHIP: trans.append({"t": round(t - .05, 3), "type": WHIP[ty], "dur": .16})
+        if ty in WHIP:                                     # Transition Matcher: same direction, length and force as the reel
+            mo = ex.get("motion") or {}; d_ = float(np.clip((mo.get("length") or .32) / 2, .08, .3))
+            tr = {"t": round(t - .05, 3), "type": WHIP[ty], "dur": round(d_, 3)}
+            if ty.startswith("whip") and mo.get("speed"): tr["strength"] = round(float(np.clip(mo["speed"] / .3, .35, 1.2)), 2)
+            trans.append(tr)
         elif ty == "flash": fx.append({"t0": round(t - .04, 3), "t1": round(t + .08, 3), "type": "flash", "strength": .8})
         elif ty in ("dissolve", "mask", "blend"):          # a mix or reveal: same length as the reel's, half each side
             tr = {"t": round(t, 3), "type": ty, "dur": round(float(np.clip((ex.get("dur") or .4) / 2, .06, .6)), 3)}
@@ -463,9 +467,63 @@ MIX_DUR_TYPES = {"punch_in", "portal", "cutout_pop", "spin_blend", "streak", "da
                  "dissolve", "mask", "blend", "dip"}
 
 
+def _build_checked(slots, scans, base, work, tl, plan_bits, target=None, strength=.85):
+    """Build a montage with the Fix loop and score it with the Judge. Returns (judge result, notes)."""
+    from cuttoedit.engine import remake as R, judge as J
+    planned = [round(float(x), 3) for x in np.cumsum([sl["d"] for sl in slots])[:-1]]
+
+    def _score(v):
+        g_ = R.measure_light(v, planned); r_ = J.judge(tl, plan_bits, planned, g_["cuts"], g_)
+        r_["invisible_at"] = g_["invisible_at"]; return r_
+    loop = R.fix_loop(slots, scans, str(base), str(work), target, strength, _score, rounds=2, budget_s=90)
+    res = _score(str(base)); res.pop("invisible_at", None)
+    notes = []
+    if len(loop["history"]) > 1:
+        notes.append(f"fix loop: score {loop['history'][0]} -> {loop['score']}" + (f" (new footage for {loop['repicked']} shot(s) whose cut didn't show)" if loop["repicked"] else ""))
+    return res, notes
+
+
+def _slot_bounds(tl, slots):
+    """(cut time, how the next reel shot comes in, {dur, dir, motion}) at every cut of a montage."""
+    t, bounds = 0.0, []
+    for sl in slots[:-1]:
+        t += sl["d"]; nx = slots[sl["i"] + 1]; rs = tl["shots"][nx["i"]] if nx["i"] < len(tl["shots"]) else {}
+        bounds.append((round(t, 4), nx.get("in_type", "cut"), {"dur": nx.get("in_dur"), "dir": rs.get("in_dir"), "motion": rs.get("in_motion")}))
+    return bounds
+
+
+def _text_look(tl):
+    """The reel's most-used text look (measured per text line in the study), for caption_style 'matched'."""
+    looks = [e["style"] for e in tl.get("text", []) if e.get("style")]
+    if not looks: return None
+    try:
+        from cuttoedit.engine.looks import merge_styles
+        m = merge_styles(looks) or {}
+    except Exception:
+        return None
+    anims = [l.get("anim") for l in looks if l.get("anim")]
+    if anims: m["anim"] = max(set(anims), key=anims.count)
+    return m
+
+
+def _finish_like(tl, scans):
+    """The reel's finish: corner darkening and film grain, beyond what the user's clips already have."""
+    fin = (tl.get("colour_target") or {}).get("finish")
+    if not fin: return {}
+    try:
+        from cuttoedit.engine.looks import finish
+        mine = finish([f for sc in scans for f in sc["frames"][::max(1, len(sc["frames"]) // 6)]])["vignette"]
+    except Exception:
+        mine = 0.0
+    out = {"grain": round(float(np.clip((fin.get("grain", .008) - .008) * 4, 0, .03)) + .002, 4)}
+    v = float(np.clip((fin.get("vignette", 0) - mine) * .5, 0, .45))
+    out["vignette"] = {"shape": "soft", "strength": round(v, 3), "neutral": True} if v > .04 else {"shape": "none"}
+    return out
+
+
 def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, colour_strength=.85, length=None, locks=None, keep_from=None,
                  song=None):
-    from cuttoedit.engine import remake as R
+    from cuttoedit.engine import remake as R, judge as J
     rd, rm = _ref(ref_id); a = json.loads((rd / "analysis.json").read_text()); tl = a.get("timeline")
     if not tl or not tl.get("shots"):
         raise ValueError("this reel was studied by an older version of Cut To Edit - study it again with clone_reel, then remake")
@@ -512,23 +570,29 @@ def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, co
         slots = R.plan_slots(tl, scans, None if song_m else (bpm if (music != "none" or snap) else None), snap, None if song_m else length, locks=foot)
         fixes += slots[0].get("notes", [])
         base = work / "remake.mp4"; strength = float(colour_strength)
-        R.build_montage(slots, str(base), str(work), target, strength, scans)
         planned = [round(float(x), 3) for x in np.cumsum([sl["d"] for sl in slots])[:-1]]   # where we cut, to the frame
-        got = R.measure(base, planned=planned); chk = R.closeness(tl, got)
-        if target and chk["parts"].get("colour", 100) < 80 and strength < 1:            # self-check: fix the colour once
-            strength = 1.0; R.build_montage(slots, str(base), str(work), target, strength, scans)
-            got = R.measure(base, planned=planned); chk = R.closeness(tl, got); fixes.append("colour match strengthened to 100%")
+        pre_plan = _remake_plan_bits(tl, _slot_bounds(tl, slots))
+        jplan = {"transitions": pre_plan[0], "fx": pre_plan[1]}
+
+        def _score(v):                                       # the Judge, on the real picture, every round of the Fix loop
+            g_ = R.measure_light(v, planned); r_ = J.judge(tl, jplan, planned, g_["cuts"], g_)
+            r_["invisible_at"] = g_["invisible_at"]; _score.last = (g_, r_); return r_
+        loop = R.fix_loop(slots, scans, str(base), str(work), target, strength, _score)
+        got = R.measure_light(base, planned); strength = loop["strength"]
+        if len(loop["history"]) > 1:
+            what = ([f"new footage for {loop['repicked']} shot(s) whose cut didn't show"] if loop["repicked"] else []) + \
+                   (["stronger colour match"] if strength > colour_strength else [])
+            fixes.append(f"fix loop: score {loop['history'][0]} -> {loop['score']} ({', '.join(what) or 'kept the first version - it was best'})")
         out = _start_project_impl(str(base), remove_pauses=False)
         pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
         meta["clips"] = [str(srcs[0])]; meta["remake_of"] = ref_id; (d / "meta.json").write_text(json.dumps(meta))
-        t, bounds = 0.0, []
-        for sl in slots[:-1]:
-            t += sl["d"]; nx = slots[sl["i"] + 1]
-            bounds.append((round(t, 4), nx["in_type"], {"dur": nx.get("in_dur"), "dir": tl["shots"][nx["i"]].get("in_dir")}))
+        bounds = _slot_bounds(tl, slots)
         trans, fx, cap_y = _remake_plan_bits(tl, bounds)
         _apply_transition_locks(trans, fx, [0.0] + [b[0] for b in bounds], tlocks, prev)
-        chk = R.closeness(tl, got, {"transitions": trans, "fx": fx})
-        text_slots = [{"t0": e["t0"], "t1": e["t1"], "kind": e["kind"], "y_px": int(e["y"] * 1920), "line_px": e["line_px"], "lines": e["lines"]}
+        chk = J.judge(tl, {"transitions": trans, "fx": fx, "text_look": _text_look(tl)}, planned, got["cuts"], got)
+        text_slots = [{"t0": e["t0"], "t1": e["t1"], "kind": e["kind"], "y_px": int(e["y"] * 1920), "line_px": e["line_px"], "lines": e["lines"],
+                       "size": int(e["line_px"] * (1.12 if (e.get("style") or {}).get("caps") else 1.0 if e["lines"] > 1 else 1.35)),
+                       **({"look": e["style"]} if e.get("style") else {})}
                       for e in tl.get("text", []) if e["t0"] < got["dur"]]
         shots = [{"shot": s_["i"] + 1, "length_s": s_["d"], "from": Path(s_["clip"]).name, "at_s": s_["in"], "move": s_["move"],
                   **({"role": s_["role"]} if s_.get("role") in ("action", "reaction") else {}),
@@ -548,15 +612,19 @@ def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, co
         starts = [w["t0"] for w in words] or [0.0]; bounds, t = [], 0.0
         for s_ in tl["shots"][:-1]:
             t += s_["d"]; want = t / rdur * dur; nx = tl["shots"][len(bounds) + 1]
-            near = min(starts, key=lambda x: abs(x - want)); bounds.append((round(near, 3), nx["in"], {"dur": nx.get("in_dur"), "dir": nx.get("in_dir")}))
+            near = min(starts, key=lambda x: abs(x - want)); bounds.append((round(near, 3), nx["in"], {"dur": nx.get("in_dur"), "dir": nx.get("in_dir"), "motion": nx.get("in_motion")}))
         bounds = [b for k, b in enumerate(bounds) if k == 0 or b[0] - bounds[k - 1][0] > .35]
         trans, fx, cap_y = _remake_plan_bits(tl, bounds)
         framings = [{"t": 0, "z": 1.0}] + [{"t": round(b[0] - .02, 3), "z": 1.12 if k % 2 == 0 else 1.0} for k, b in enumerate(bounds)]
-        got = R.measure(d / "cut.mp4"); got["cuts"] = [b[0] for b in bounds]; chk = R.closeness(tl, got)
+        cut_pts = [b[0] for b in bounds]; got = R.measure_light(d / "cut.mp4", cut_pts)
+        chk = J.judge(tl, {"transitions": trans, "fx": fx}, cut_pts, None, got, "talking")
         text_slots = None; shots = None; shots_raw = None
     # clips are already colour-matched to the reel: no extra look, and no talking-head background dim/blur on top
     plan = {"remake_of": ref_id, "transitions": trans, "fx": fx, "camera": {"drift": .015, "sway": 2},
             "look": "none" if target else "clean", "bg_dim": 0, "bg_blur": 0, "grain": .004}
+    plan.update(_finish_like(tl, scans))
+    tlook = _text_look(tl)
+    if tlook: plan["text_look"] = tlook                    # Type Matcher: how the reel's words look and appear
     if mode == "talking": plan["camera"]["framings"] = framings
     if tl.get("band"):                                    # the reel shows its picture as a cinematic strip on black: so do we
         fys = ([sl.get("face_y") for sl in slots if sl.get("face_y") is not None] if mode == "montage" else
@@ -587,6 +655,9 @@ def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, co
                                               "frames": R.count_frames(d / "cut.mp4")}))
     music_said = ("the reel's own music, same timing as the reel" if reel_sound is not None else
                   "their own song, cuts on its beats" if song_m else "none" if music == "none" else f"an original track at {bpm} BPM")
+    if mode == "montage":
+        try: chk["footage"] = R.check_footage(tl, scans)
+        except Exception: pass
     head = {"project_id": pid, "mode": mode, "shots": len(tl["shots"]), "music": music_said, "self_check": chk, "fixed_automatically": fixes,
             "beat_synced": bool(snap and music != "none"), "colour_matched": bool(target), "plan_base": plan}
     if shots: head["shot_list"] = shots
@@ -594,11 +665,15 @@ def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, co
     steps = ("NEXT:\n1. Tell the user in 2-3 plain lines what you built: " + (
         "their clips cut into the reel's shots in the same order and lengths" if mode == "montage" else
         "their talking clip, with the reel's cut rhythm, transitions and colour") +
-        f", and the closeness score ({chk['score']}/100" + (f"; weakest: {chk['fix_first']}" if chk.get("fix_first") else "") + ").\n"
+        f", and the closeness score ({chk['score']}/100" + (f"; weakest: {chk['fix_first']}" if chk.get("fix_first") else "") + ")." +
+        (" Their footage readiness is low - give self_check.footage.advice in one plain line (what clips would get closer)."
+         if (chk.get("footage") or {}).get("ready", 100) < 70 else "") + "\n"
         "2. Build the plan from plan_base (keep remake_of, transitions, fx, camera, music, look, bg_dim/bg_blur 0 - the colour is already matched; keep frame when present - it is the reel's cinematic band). Pick the cloned style for "
         "captions/graphics if one was saved, else the closest template. Put captions where the reel's stills show them (caption_y_hint, when given, is the measured height - check it against the stills).\n" + (
-        "3. TEXT: the reel shows text at text_slots (times, height, size). Ask the user what the text should say (or offer "
-        "short lines from their topic) and put one caption/headline per slot at those times - plain seconds work.\n"
+        "3. TEXT: the reel shows text at text_slots (times, height, size, look). Ask the user what the text should say (or offer "
+        "short lines from their topic) and put one caption per slot at those times - plain seconds work. Draw it the reel's "
+        "way: caption style 'matched' with y = y_px, size = size and look = the slot's look (colour, outline, weight, plate, "
+        "capitals, animation are measured) - unless a cloned style's own caption style fits better.\n"
         if mode == "montage" else "3. Captions follow the user's own words (transcript above) as usual.\n") +
         "4. Style, fonts, colours, footage and extras are pre-answered from the reel (change any with save_choices if "
         "they ask - e.g. their brand font, a logo or their own music). Then: storyboard -> their OK -> render. After render_status says done, call "
@@ -636,6 +711,40 @@ def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: 
     May return a pending task_id: then call check_task."""
     return _bounded("remaking the reel on your clips", _remake_impl, ref_id, clips, mode, music, colour_match, colour_strength,
                     length_s, locks, keep_from, song)
+
+
+def _check_footage_impl(ref_id, clips):
+    from cuttoedit.engine import remake as R
+    rd, rm = _ref(ref_id); tl = json.loads((rd / "analysis.json").read_text()).get("timeline")
+    if not tl or not tl.get("shots"): raise ValueError("study the reel again with clone_reel first (older study)")
+    names = clips if isinstance(clips, list) else [x for x in re.split(r"\s*\|\s*|\n", str(clips)) if x.strip()]
+    scans = [R.scan_clip(_resolve_video(n)) for n in names]
+    res = R.check_footage(tl, scans)
+    return json.dumps(res, indent=1) + ("\n\nTell the user the readiness in one line and any advice in plain words. They can go "
+                                        "ahead with remake_reel anyway - the advice only says what would score higher.")
+
+
+@mcp.tool()
+def check_footage(ref_id: str, clips: str | list[str]):
+    """Before a remake: can these clips make this reel? Compares what the reel needs (close / medium / wide / detail
+    shots, how many different-looking shots, length) with what the user's clips have, gives a 0-100 readiness and
+    plain advice on what footage would get closer. Runs on the user's computer. clips = file names in Downloads.
+    May return a pending task_id: then call check_task."""
+    return _bounded("checking your footage against the reel", _check_footage_impl, ref_id, clips)
+
+
+@mcp.tool()
+def rate_edit(project_id: str, rating: float, note: str | None = None):
+    """The user's own 1-10 rating of a finished edit. Saved on their computer next to the scorer's parts; after 20
+    ratings the scorer re-weights itself to match their taste (what THEY call close). Call it when the user says how
+    good an edit is ("that's a 9", "this is bad")."""
+    from cuttoedit.engine import judge as J
+    d, meta = _project(project_id)
+    rj = json.loads((d / "remake.json").read_text()) if (d / "remake.json").exists() else {}
+    parts = (rj.get("final_check") or rj.get("check") or {}).get("parts") or {}
+    if not parts: return "Saved nothing: this project has no closeness score yet (render it and run compare_with_reel first)."
+    out = J.rate(parts, max(1.0, min(10.0, float(rating))), note, rj.get("mode"))
+    return json.dumps(out) + "\n\nThank the user in one line."
 
 
 # ============================================================== Style Mixer: exact presets, mix-in menu, music like this
@@ -718,7 +827,10 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
     for k, s_ in enumerate(pr["shots"]):                       # the preset's exact cut map; black slots stay black
         sl = {"i": k, "d": durs[k], "black": True, "move": "still"} if s_.get("black") else {**next(filled), "i": k, "d": durs[k]}
         slots.append(sl); t += sl["d"]
-    base = work / "preset.mp4"; R.build_montage(slots, str(base), str(work), None, .85, scans)
+    base = work / "preset.mp4"
+    ptl = {"shots": [{"d": durs[k], "in": "cut"} for k in range(len(durs))]}
+    check, loop_notes = _build_checked(slots, scans, base, work, ptl, {})
+    notes = (notes or []) + loop_notes
     out = _start_project_impl(str(base), remove_pauses=False)
     pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
     meta["clips"] = [str(srcs[0])]; meta["preset"] = pr["id"]; (d / "meta.json").write_text(json.dumps(meta))
@@ -756,6 +868,7 @@ def _preset_impl(preset, clips, texts=None, music="ours", music_like=None, locks
                       if song_m else "none" if music == "none" else f"original {mus.get('music_mood')} at {mus.get('music_bpm')} BPM"),
             "music_like": why, "example_text_still_in_use": {k: v for k, v in shown.items() if v} or None,
             "frames": {"expected": int(round(acc * 30)), "built": frames},
+            "self_check": {"score": check["score"], "parts": check["parts"], "fix_first": check.get("fix_first")},
             "footage_notes": notes or None, "locked_shots": sorted(foot) or None}
     steps = ("NEXT:\n1. Tell the user in 2 plain lines: their clips are cut into the " + pr["label"] + " cut map exactly ("
              f"{len(slots)} shots, {round(acc, 1)} s), with its transitions, text and look.\n"
@@ -879,7 +992,9 @@ def _cut_to_music_impl(clips, song, length=None, start=None, look=None, locks=No
     slots = R.plan_slots({"shots": cm["shots"]}, scans, None, False, locks=foot)
     notes = slots[0].get("notes", [])
     work = env.HOME / "remakes" / uuid.uuid4().hex[:8]; work.mkdir(parents=True)
-    base = work / "music_cut.mp4"; R.build_montage(slots, str(base), str(work), None, .85, scans)
+    base = work / "music_cut.mp4"
+    check, loop_notes = _build_checked(slots, scans, base, work, {"shots": [{"d": sl["d"], "in": "cut"} for sl in slots]}, {})
+    notes = (notes or []) + loop_notes
     out = _start_project_impl(str(base), remove_pauses=False)
     pid = re.search(r"project_id: (\w+)", out).group(1); d, meta = _project(pid)
     meta["clips"] = [str(srcs[0])]; meta["cut_to_music"] = True; (d / "meta.json").write_text(json.dumps(meta))
@@ -904,7 +1019,9 @@ def _cut_to_music_impl(clips, song, length=None, start=None, look=None, locks=No
              for s_ in slots]
     head = {"project_id": pid, "song": BM.summary(m, (t0, t1)), "length_s": round(t1 - t0, 2), "shots": len(slots),
             "cuts_on_beat": "all", "drop_at_s": info["drop"], "pulses": sum(1 for x in fx if x["type"] == "pulse"),
-            "flashes": sum(1 for x in fx if x["type"] == "flash"), "footage_notes": notes or None, "shot_list": shots, "plan_base": plan}
+            "flashes": sum(1 for x in fx if x["type"] == "flash"), "footage_notes": notes or None,
+            "self_check": {"score": check["score"], "parts": check["parts"], "fix_first": check.get("fix_first")},
+            "shot_list": shots, "plan_base": plan}
     steps = ("NEXT:\n1. Tell the user in 2-3 plain lines: you listened to their song first (tempo, where the drop is, which part "
              "you used) and cut their clips ON its beats - long shots in the calm part, faster into the drop, a hit on the drop.\n"
              "2. Build the plan from plan_base - keep song, transitions, fx and cut_times exactly (they sit on the beat). Add text "
@@ -980,7 +1097,8 @@ MIX_MENU = {
              ("thin_caps", "Thin capitals (STRIDE): thin, widely spaced words on the centre line as they're spoken"),
              ("serif_header", "Serif heading (Director's Cut): two short lines above the picture"),
              ("oneday", "Scattered words (One Day): six small words that jump to new heights at every cut"),
-             ("clock", "Clock + note (One Day): a mint time above a one-line note")],
+             ("clock", "Clock + note (One Day): a mint time above a one-line note"),
+             ("matched", "Matched (Clone a reel): the reel's own text look - colour, outline, weight, plate, capitals, animation")],
     "looks": [("ccd_2004", "CCD 2004: compact digital camera, sharp + grain + vintage curve"), ("director_amber", "Director amber"),
               ("director_blue", "Director night blue"), ("director_mono", "Director mono"), ("amber_skin", "STRIDE amber skin"),
               ("steel", "STRIDE steel grey"), ("diary_muted", "One Day muted")],
@@ -1431,10 +1549,16 @@ def _compare_impl(project_id: str, plan: dict | None, ref_id: str) -> list:
             rj = json.loads((d / "remake.json").read_text()); tl = json.loads((rd / "analysis.json").read_text())["timeline"]
             outp = Path(rj.get("output", ""))
             planned = rj.get("cuts") if rj.get("mode", "montage") == "montage" else None     # older remakes: detect
-            got = R.measure(outp if outp.is_file() else d / "cut.mp4", planned=planned, win=4 if outp.is_file() else 3)
-            if rj.get("mode") == "talking" and not outp.is_file():
-                got["cuts"] = [f["t"] for f in (p.get("camera", {}).get("framings") or [])[1:]]
-            score = R.closeness(tl, got, p, rj.get("mode", "montage")); score["measured_on"] = "final video" if outp.is_file() else "prepared clips (render for the final score)"
+            from cuttoedit.engine import judge as J
+            vid = outp if outp.is_file() else d / "cut.mp4"
+            if planned:
+                got = R.measure_light(vid, planned, win=4 if outp.is_file() else 3); vis = got["cuts"]
+            else:
+                got = R.measure(vid); vis = None
+                planned = [f["t"] for f in (p.get("camera", {}).get("framings") or [])[1:]] if rj.get("mode") == "talking" else got["cuts"]
+            score = J.judge(tl, p, planned, vis, got, rj.get("mode", "montage"))
+            score["measured_on"] = "final video" if outp.is_file() else "prepared clips (render for the final score)"
+            rj["final_check"] = {k_: score[k_] for k_ in ("score", "parts")}; (d / "remake.json").write_text(json.dumps(rj))
         except Exception as e:
             score = {"error": str(e)[:120]}
     return [json.dumps({"warnings": warn, "closeness": score, "note": "Top: the reel. Bottom: the user's clip with your plan at the same "

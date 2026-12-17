@@ -84,6 +84,14 @@ editors - next to the built-in menu. Their pick → `use_community_style(id)` �
   cuts, punch-ins, dissolves, mask reveals and soft blends - and copies each onto the user's clips. Action shots get
   moments where something happens, reaction shots a calm face right after. Every shot keeps its exact length to the
   frame: a clip that is too short is slowed down / held (footage_notes says where) - never re-time or rebuild by hand.
+- The score (one scorer, the same while building and after render): cut_timing (cuts where the reel cuts), cuts_visible
+  (each cut reads on screen - similar-looking moments hide cuts; that's footage, not timing), rhythm, transitions (same
+  kind, same direction and length), colour (tone shape + vignette/grain) and text (place, size, look). Each build runs a
+  Fix loop on its own (new footage where a cut didn't show, stronger colour if weak) and keeps the best version - never
+  rebuild by hand. Before a remake you may run `check_footage(ref_id, clips)`: it says how ready their clips are
+  (close / medium / wide / detail shots, how many different looks) and what footage would score higher. TEXT in a
+  remake: caption style `matched` with each text_slot's y, size and look draws words the reel's way. When the user
+  says how good an edit is ("that's an 8"), call `rate_edit` - after 20 ratings the score tunes to their taste.
 - "Keep shot 3 / I like that transition, change the rest" → rebuild with keep_from=<this project_id> and
   locks=[{"shot": 3}] (keep as is), {"shot": 3, "clip": "a.mp4", "at_s": 2} (pin footage) or
   {"shot": 5, "transition": "dissolve" | "mask" | "cut" | "keep"}. Works for remake_reel and use_preset.
