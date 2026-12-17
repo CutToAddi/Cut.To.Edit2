@@ -76,20 +76,29 @@ def scan_clip(path, rate=4.0):
                                                                    for e in ev for s_ in (-1, 1) if e.get("dur")]))
         except Exception:
             pass
-    face = np.zeros(len(fr), bool); face_y = np.full(len(fr), np.nan)
+    face = np.zeros(len(fr), bool); face_y = np.full(len(fr), np.nan); face_h = np.full(len(fr), np.nan)
     try:
         if FACE_MODEL.exists():
             det = cv2.FaceDetectorYN.create(str(FACE_MODEL), "", (180, 320), 0.6, 0.3, 20)
             for k in range(0, len(fr), 2):
                 _, fs = det.detect(cv2.resize(fr[k], (180, 320)))
                 face[k:k + 2] = fs is not None and len(fs) > 0
-                if fs is not None and len(fs): big = max(fs, key=lambda q: q[2] * q[3]); face_y[k:k + 2] = (big[1] + big[3] / 2) / 320
+                if fs is not None and len(fs):
+                    big = max(fs, key=lambda q: q[2] * q[3]); face_y[k:k + 2] = (big[1] + big[3] / 2) / 320; face_h[k:k + 2] = big[3] / 320
     except Exception:
         pass
+    from cuttoedit.engine.looks import fingerprint, shot_size, lab_quantiles
+    fps_ = np.stack([fingerprint(f) for f in fr])                    # how each moment LOOKS (Shot Picker 2.0)
+    sizes = [shot_size(f, None if np.isnan(face_h[k]) else float(face_h[k])) if k % 2 == 0 else None for k, f in enumerate(fr)]
+    sizes = [z if z else sizes[k - 1] for k, z in enumerate(sizes)]
     speech, _ = _speech_share(path, dur)
+    pick = fr[::max(1, len(fr) // 16)]
     return {"path": str(path), "dur": float(dur), "t": np.array(ts), "sharp": sharp, "motion": motion, "bright": bright,
-            "face": face, "face_y": face_y, "cuts": cuts, "speech_share": speech, "frames": fr,
-            "colour": _lab_stats(fr[::max(1, len(fr) // 16)])}
+            "face": face, "face_y": face_y, "face_h": face_h, "cuts": cuts, "speech_share": speech, "frames": fr,
+            "fp": fps_, "size": sizes, "colour": {**_lab_stats(pick), "q": lab_quantiles(pick)}}
+
+
+from cuttoedit.engine.looks import alike  # noqa: E402
 
 
 def _z(x):
@@ -132,6 +141,12 @@ def _fit(sc, d):
     return 0.0, round(sp, 3), round(hold, 3)
 
 
+LOOKALIKE = .6          # above this, two moments look like "the same shot" to a viewer (calibrated on real reels)
+LOOKALIKE_COST = 1.2
+SIZE_BONUS = .35
+NEAR_SIZE = [{"close", "medium"}, {"medium", "wide"}, {"close", "detail"}]
+
+
 def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
     """Fill each of the reel's shots with the best unused moment from the user's clips.
     Score = sharp + steady/active as the shot needs + face when the reel shows one + brightness, minus reuse.
@@ -149,7 +164,7 @@ def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
     by_path = {sc["path"]: ci for ci, sc in enumerate(scans)}
     for sc in scans:                                     # tiny thumbnails: is the next moment visibly different?
         if "thumb" not in sc: sc["thumb"] = np.stack([cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (12, 21)) for f in sc["frames"]]).astype(np.float32)
-    last_thumb = None
+    last_thumb = last_fp = None
     for n, lk in locks.items():                          # locked footage is reserved first
         if 1 <= n <= len(shots) and lk.get("clip") in by_path:
             scans[by_path[lk["clip"]]]["used"].append((float(lk.get("in", 0)), float(lk.get("in", 0)) + durs[n - 1]))
@@ -186,6 +201,12 @@ def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
                     if last_thumb is not None:                    # a cut must READ as a cut: avoid a look-alike of the last shot
                         diff = float(np.abs(sc["thumb"][a] - last_thumb).mean())
                         q -= .9 * max(0.0, 1 - diff / (14 if d < .3 else 8))
+                        if last_fp is not None:                   # ...as a viewer sees it: same place, same framing, same colours
+                            q -= LOOKALIKE_COST * max(0.0, alike(sc["fp"][a], last_fp) - LOOKALIKE) / (1 - LOOKALIKE)
+                    want = s.get("size")                          # same shot size as the reel: close for close, wide for wide
+                    if want and sc.get("size"):
+                        got = sc["size"][min(len(sc["size"]) - 1, (a + b) // 2)]
+                        q += SIZE_BONUS if got == want else (SIZE_BONUS * .3 if {got, want} in NEAR_SIZE else -SIZE_BONUS * .4)
                     if best is None or q > best[0]: best = (q, ci, float(st), 1.0, 0.0)
             if best is None:                              # not enough fresh footage: reuse the clip that fits best -
                 ci = int(np.argmax([sc["dur"] for sc in scans])); sc = scans[ci]           # the shot keeps its full length
@@ -197,19 +218,71 @@ def plan_slots(tl, scans, bpm=None, snap=False, length=None, locks=None):
                                  f"{int(sp * 100)}% speed" + (f" and held for {hold:.1f}s" if hold else ""))
         _, ci, st, sp, hold = best; sc = scans[ci]
         src_len = d * sp - hold * sp if hold else d * sp
-        last_thumb = sc["thumb"][min(len(sc["thumb"]) - 1, int((st + src_len) * len(sc["t"]) / max(sc["dur"], 1e-3)))]
+        e_ = min(len(sc["thumb"]) - 1, int((st + src_len) * len(sc["t"]) / max(sc["dur"], 1e-3)))
+        last_thumb = sc["thumb"][e_]; last_fp = sc["fp"][e_] if "fp" in sc else None
         sc["used"].append((st, st + src_len)); prev_clip = ci; prev_role = role
         T = sc["t"]; rate = len(T) / max(sc["dur"], 1e-3); fy = sc["face_y"][int(st * rate):max(int(st * rate) + 1, int((st + src_len) * rate))]
         fy = float(np.nanmedian(fy)) if np.isfinite(fy).any() else None
         slots.append({"i": k, "d": d, "clip": sc["path"], "in": round(st, 3), "out": round(st + src_len, 3),
                       "speed": sp, "hold": hold, "locked": bool(lk), "role": role,
                       "move": s.get("move", "still"), "in_type": s.get("in", "cut"), "in_dur": s.get("in_dur"),
-                      "on_beat": bool(s.get("on_beat")), "face_y": fy})
+                      "on_beat": bool(s.get("on_beat")), "face_y": fy, "want_size": s.get("size"),
+                      "size": (sc.get("size") or [None])[min(len(sc.get("size") or [0]) - 1, int((st + src_len / 2) * rate))],
+                      "in_motion": s.get("in_motion")})
     if notes: slots[0]["notes"] = notes
     return slots
 
 
-def colour_lut(src, dst, path, strength=.85, size=17):
+def check_footage(tl, scans):
+    """Before editing: can these clips make this reel? Compares what the reel NEEDS (shot sizes, how many different
+    looks, length) with what the footage HAS, and says plainly what would raise the score."""
+    from cuttoedit.engine.looks import alike
+    shots = tl.get("shots") or []
+    need = {}
+    for s in shots: need[s.get("size") or "any"] = need.get(s.get("size") or "any", 0) + 1
+    have = {}; reps = []; total = 0.0
+    for sc in scans:
+        total += sc["dur"]
+        for z in (sc.get("size") or []): have[z] = have.get(z, 0) + 1
+        for k in range(0, len(sc.get("fp", [])), 2):                    # distinct looks across all clips (every half second)
+            f = sc["fp"][k]
+            if not any(alike(f, r) > LOOKALIKE for r in reps): reps.append(f)
+    nh = max(1, sum(have.values())); share = {z: round(v / nh, 2) for z, v in have.items()}
+    reel_looks = tl.get("looks") or min(len(shots), 12)
+    advice, gaps = [], 0
+    for z, n in sorted(need.items(), key=lambda x: -x[1]):
+        if z == "any" or n < max(2, .15 * len(shots)): continue
+        if share.get(z, 0) < .08:
+            near = {"close": "medium", "medium": "close or wide", "wide": "medium", "detail": "close"}[z]
+            advice.append(f"The reel has {n} {z} shots but your clips have almost none - those will use {near} shots instead. "
+                          f"Adding 2-3 {z} clips" + {"close": " (faces, hands, objects filling the frame)", "wide": " (the whole place, people small in frame)",
+                                                      "detail": " (texture: skin, water, fabric, food up close)", "medium": " (waist-up)"}[z]
+                          + " would bring it closer."); gaps += n
+    if len(reps) < min(reel_looks, len(shots)) * .6:
+        advice.append(f"The reel cuts between {reel_looks} different-looking shots; your clips give about {len(reps)}. Neighbouring "
+                      "shots will look alike, so some cuts won't read. More variety (another place, angle or light) fixes that.")
+    reel_len = sum(s["d"] for s in shots)
+    if total < reel_len * 1.3:
+        advice.append(f"You have {total:.0f}s of footage for a {reel_len:.0f}s reel - some moments will repeat or slow down. "
+                      f"About {reel_len * 2:.0f}s gives the picker room to choose.")
+    ready = 100 - 40 * gaps / max(1, len(shots)) - 30 * max(0, 1 - len(reps) / max(1, min(reel_looks, len(shots)) * .6)) \
+            - 20 * max(0, 1 - total / max(1e-3, reel_len * 1.3))
+    return {"ready": int(round(max(0, min(100, ready)))), "reel_needs": need, "your_clips": share,
+            "different_looks": {"reel": reel_looks, "yours": len(reps)}, "footage_seconds": round(total, 1),
+            "advice": advice or ["Your footage covers what this reel needs."]}
+
+
+def _curve(x, src_q, dst_q, lo, hi):
+    """Monotone tone curve through the colour quantiles (src -> dst), gentle at the ends, slope kept in 0.25..2.5."""
+    xs = np.array([lo] + list(src_q) + [hi], np.float32); ys = np.array([lo] + list(dst_q) + [hi], np.float32)
+    xs = np.maximum.accumulate(xs + np.arange(len(xs)) * 1e-3); ys = np.maximum.accumulate(ys)
+    for i in range(1, len(xs)):                                  # limit steepness so no band of tones gets crushed
+        dx = max(xs[i] - xs[i - 1], 1e-3); ys[i] = ys[i - 1] + np.clip(ys[i] - ys[i - 1], .25 * dx, 2.5 * dx)
+    ys = lo + (ys - lo) * (hi - lo) / max(float(ys[-1]) - lo, 1e-3)
+    return np.interp(x, xs, ys).astype(np.float32)
+
+
+def colour_lut(src, dst, path, strength=.85, size=33):
     """Write a 3D LUT (.cube) that gives a clip the reel's GRADE, not its content colours: highlight tint, shadow tint,
     colour strength (saturation) and contrast. These hardly depend on what was filmed, so a green garden clip gets the
     reel's warm highlights and punch without turning the whole picture yellow. Falls back to plain mean/std transfer."""
@@ -231,6 +304,16 @@ def colour_lut(src, dst, path, strength=.85, size=17):
         dhi = np.clip(np.array(dg["hi_ab"]) - np.array(sg["hi_ab"]) * cr, -22, 22)
         dlo = np.clip(np.array(dg["lo_ab"]) - np.array(sg["lo_ab"]) * cr, -16, 16)
         An = A * cr + w * dhi[0] + (1 - w) * dlo[0]; Bn = B * cr + w * dhi[1] + (1 - w) * dlo[1]
+        sq, dq = src.get("q"), dst.get("q")
+        if sq and dq:                                   # Colour Matcher 2.0: copy the SHAPE of the tones, not only the averages
+            Lq = _curve(L, sq["L"], dq["L"], 0, 255)
+            Ln = .8 * Lq + .2 * Ln                     # the tone curve leads; the gamma/contrast guess keeps it smooth
+            An = .7 * An + .3 * (_curve(A + 128, sq["a"], dq["a"], 0, 255) - 128)    # tints: a little of the full shape,
+            Bn = .7 * Bn + .3 * (_curve(B + 128, sq["b"], dq["b"], 0, 255) - 128)    # most from the content-free grade
+        hue = np.degrees(np.arctan2(B, A)); ch = np.hypot(A, B)
+        skin = np.clip(1 - np.abs(hue - 52) / 28, 0, 1) * np.clip((ch - 6) / 8, 0, 1) * np.clip(1 - (ch - 40) / 15, 0, 1)
+        k_ = 1 - .6 * skin                               # skin keeps most of its own colour: people never turn orange or green
+        An = A + (An - A) * k_; Bn = B + (Bn - B) * k_
         out = np.stack([Ln, An + 128, Bn + 128], -1)
     else:
         sm, ss = np.array(src["mean"], np.float32), np.maximum(np.array(src["std"], np.float32), 1)
@@ -253,14 +336,18 @@ def _move_filter(move, d):
     return ""
 
 
-def build_montage(slots, out, work, target=None, strength=.85, scans=None):
-    """Cut every slot from its clip, colour-match it to the reel (and so to each other), add the camera move, join."""
+def build_montage(slots, out, work, target=None, strength=.85, scans=None, only=None):
+    """Cut every slot from its clip, colour-match it to the reel (and so to each other), add the camera move, join.
+    only = shot numbers to rebuild (the Fix loop); the other shots are reused from the last build."""
     os.makedirs(work, exist_ok=True); parts = []
     stats = {sc["path"]: sc["colour"] for sc in (scans or [])}
     acc = 0.0; nf = {}
     for s in slots:                                        # frames from the running total, so cuts never drift
         a0 = int(round(acc * 30)); acc += s["d"]; nf[s["i"]] = max(1, int(round(acc * 30)) - a0)
     for s in slots:
+        o_ = os.path.join(work, f"shot_{s['i']:03d}.mp4")
+        if only is not None and s["i"] not in only and os.path.exists(o_):
+            parts.append(o_); continue
         if s.get("black"):                                 # a black slot (e.g. Digicam Recap's black tail)
             o = os.path.join(work, f"shot_{s['i']:03d}.mp4"); parts.append(o)
             subprocess.run([FF, "-v", "error", "-y", "-f", "lavfi", "-i", "color=black:s=1080x1920:r=30", "-frames:v", str(nf[s["i"]]),
@@ -288,6 +375,71 @@ def build_montage(slots, out, work, target=None, strength=.85, scans=None):
     subprocess.run([FF, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-f", "lavfi", "-t", f"{total:.4f}",
                     "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", out], check=True)
     return out
+
+
+def repick(slots, scans, bad, avoid_used=True):
+    """Fix loop step: for each shot whose cut didn't read on screen, choose another moment that looks as DIFFERENT as
+    possible from both neighbours while still suiting the shot (sharp, right size, not used elsewhere)."""
+    changed = []
+    for i in bad:
+        if i >= len(slots) or slots[i].get("black") or slots[i].get("locked"): continue
+        sl = slots[i]; d = sl["d"]
+        nb = [(j, slots[j]) for j in (i - 1, i + 1) if 0 <= j < len(slots) and not slots[j].get("black")]
+
+        def fp_at(s_, t):
+            sc = next(x for x in scans if x["path"] == s_["clip"]); r = len(sc["t"]) / max(sc["dur"], 1e-3)
+            return sc["fp"][min(len(sc["fp"]) - 1, int(t * r))]
+        ends = [fp_at(n, n["out"] if j < i else n["in"]) for j, n in nb if "fp" in next(x for x in scans if x["path"] == n["clip"])]
+        best = None
+        for sc in scans:
+            if sc["dur"] < d + .05 or "fp" not in sc: continue
+            r = len(sc["t"]) / max(sc["dur"], 1e-3)
+            used = [(x["in"], x["out"]) for x in slots if x is not sl and x.get("clip") == sc["path"]]
+            for st in np.arange(0, sc["dur"] - d, .25):
+                if avoid_used and any(st < u1 and st + d > u0 for u0, u1 in used): continue
+                if any(st + .02 < c < st + d - .02 for c in sc["cuts"]): continue
+                a, b = int(st * r), max(int(st * r) + 1, int((st + d) * r))
+                look = max([alike(sc["fp"][a], e) for e in ends] + [alike(sc["fp"][min(len(sc["fp"]) - 1, b - 1)], e) for e in ends] or [0])
+                q = -2.0 * look + .3 * float(np.tanh(sc["score"][a:b].mean())) if "score" in sc else -2.0 * look
+                want = sl.get("want_size")
+                if want and sc.get("size"): q += .25 if sc["size"][min(len(sc["size"]) - 1, (a + b) // 2)] == want else 0
+                if best is None or q > best[0]: best = (q, sc, float(st))
+        if best and (best[1]["path"] != sl["clip"] or abs(best[2] - sl["in"]) > .2):
+            _, sc, st = best; sl.update({"clip": sc["path"], "in": round(st, 3), "out": round(st + d, 3), "speed": 1.0, "hold": 0.0})
+            changed.append(i)
+    return changed
+
+
+def fix_loop(slots, scans, out, work, target, strength, score_fn, rounds=3, budget_s=120):
+    """Build -> Judge -> fix the weakest part -> rebuild only what changed, up to `rounds` times or `budget_s` seconds.
+    Fixes: invisible cuts get new footage (repick), weak colour tries another strength. Keeps the BEST version.
+    score_fn(video_path) -> judge result (with 'invisible_at' = planned cut indexes that didn't read)."""
+    import time, shutil
+    t0 = time.time(); build_montage(slots, out, work, target, strength, scans)
+    res = score_fn(out); best = (res["score"], [dict(x) for x in slots], strength); hist = [res["score"]]; repicked = 0
+    keep = out + ".best.mp4"; shutil.copyfile(out, keep)
+    for _ in range(rounds):
+        if time.time() - t0 > budget_s or res["score"] >= 95: break
+        parts = res["parts"]; changed = []
+        if parts.get("cuts_visible", 100) < 95 and res.get("invisible_at"):
+            bad = sorted({j + 1 for j in res["invisible_at"]})          # the shot AFTER an invisible cut gets new footage
+            changed = repick(slots, scans, bad)
+        new_strength = strength
+        if target and parts.get("colour", 100) < 85 and strength < 1:
+            new_strength = min(1.0, strength + .15)
+        if not changed and new_strength == strength: break
+        only = set(changed) if new_strength == strength else None
+        build_montage(slots, out, work, target, new_strength, scans, only=only)
+        res2 = score_fn(out); hist.append(res2["score"])
+        if res2["score"] >= best[0]:
+            best = (res2["score"], [dict(x) for x in slots], new_strength); shutil.copyfile(out, keep); strength = new_strength; res = res2
+            repicked += len(changed)
+        else:                                                           # worse: go back
+            for k_, v in enumerate(best[1]): slots[k_].clear(); slots[k_].update(v)
+            strength = best[2]; break
+    shutil.move(keep, out)
+    for k_, v in enumerate(best[1]): slots[k_].clear(); slots[k_].update(v)
+    return {"score": best[0], "history": hist, "strength": best[2], "repicked": repicked, "seconds": round(time.time() - t0, 1)}
 
 
 def count_frames(video):
@@ -330,6 +482,37 @@ def verify_cuts(video, planned, win=3):
     return found, missing
 
 
+def _finish_of(video, n=8):
+    """Vignette + grain of a video, measured like the reel's (360x640, picture only)."""
+    from cuttoedit.engine.looks import finish
+    cap = cv2.VideoCapture(str(video)); N = int(cap.get(7) or 0); fr = []
+    for k in np.linspace(3, max(3, N - 3), n).astype(int):
+        cap.set(1, int(k)); ok, f = cap.read()
+        if not ok: continue
+        f = cv2.resize(f, (360, 640), interpolation=cv2.INTER_AREA)
+        rows = np.where((cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) > 20).mean(1) > .25)[0]
+        fr.append(f[rows[0]:rows[-1] + 1] if len(rows) > 40 else f)
+    cap.release()
+    return finish(fr) if fr else None
+
+
+def measure_light(video, planned, win=3):
+    """Fast check for the Fix loop: which planned cuts read on screen, plus colour shape and finish (no full scan)."""
+    from cuttoedit.engine.looks import lab_quantiles
+    found, missing = verify_cuts(video, planned, win)
+    cap = cv2.VideoCapture(str(video)); N = int(cap.get(7) or 0); fr = []
+    for k in np.linspace(3, max(3, N - 3), 16).astype(int):
+        cap.set(1, int(k)); ok, f = cap.read()
+        if ok: fr.append(_cover(f, SW, SH))
+    cap.release()
+    gs = np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in fr]); ys = np.where(np.median((gs > 20).mean(axis=2), axis=0) > .25)[0]
+    pic = [f[ys[0]:ys[-1] + 1] for f in fr] if len(ys) >= 16 else fr
+    col = {**_lab_stats(pic), "q": lab_quantiles(pic), "finish": _finish_of(video)}
+    miss = set(round(m, 3) for m in missing)
+    return {"dur": N / 30 if N else _dur(video), "cuts": found, "missing": missing, "colour": col,
+            "invisible_at": [k for k, c in enumerate(planned) if round(c, 3) in miss]}
+
+
 def measure(video, rate=4.0, planned=None, win=3):
     """Cuts and colour of a finished (or prepared) video. With `planned` (the cut times we built), the cuts are
     confirmed against the picture instead of guessed; without it they are detected like the reel's."""
@@ -340,7 +523,11 @@ def measure(video, rate=4.0, planned=None, win=3):
     if len(rows) >= 16 and len(cols) >= 16:                # colour of the picture only (a cinematic band's black bars excluded)
         gs = np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in fr]); fill = np.median((gs > 20).mean(axis=2), axis=0) > .25
         ys = np.where(fill)[0]
-        if len(ys) >= 16: sc["colour"] = _lab_stats([f[ys[0]:ys[-1] + 1] for f in fr])
+        if len(ys) >= 16:
+            pic = [f[ys[0]:ys[-1] + 1] for f in fr]; sc["colour"] = _lab_stats(pic)
+            from cuttoedit.engine.looks import lab_quantiles
+            sc["colour"]["q"] = lab_quantiles(pic)
+    sc["colour"]["finish"] = _finish_of(video)
     if planned is not None:
         found, missing = verify_cuts(video, planned, win)
         return {"dur": sc["dur"], "cuts": found, "missing": missing, "colour": sc["colour"], "how": "checked planned cuts"}

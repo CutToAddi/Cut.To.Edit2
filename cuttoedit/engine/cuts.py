@@ -155,4 +155,30 @@ def read_edit(src, dur=None, thr=0.2):
             taken[a0:a1 + 1] = True; i = j + k
         i += 1
     events = sorted([e for e in events if (not dur or .04 < e["t"] < dur - .04)], key=lambda e: e["t"])
+    for e in events: e["motion"] = edit_motion(f32, d, fps, e["t"], e.get("dur"))
     return {"events": events, "camera_moves": moves, "fps": round(fps, 3)}
+
+
+def edit_motion(f32, d, fps, t, span=None):
+    """How the picture MOVES through one edit point, so a remake can copy the feel and not only the name:
+    dx/dy = total travel of the picture across the edit (share of frame width/height, + = right/down),
+    dir = left/right/up/down/none, speed = peak travel per frame, length = seconds the change is busy,
+    profile = how the change builds and fades (11 values, 1 = the busiest frame)."""
+    import numpy as np, cv2
+    n = len(f32); c = int(round(t * fps)); half = max(3, int(round(((span or 0) / 2) * fps)) + 3)
+    a, b = max(1, c - half), min(n - 1, c + half)
+    h, w = f32[0].shape; dx = dy = 0.0; peak = 0.0
+    win = np.hanning(w).astype(np.float32)[None, :] * np.hanning(h).astype(np.float32)[:, None]
+    for j in range(a, b):
+        if abs(j - c) <= 0 and not span: continue          # the cut frame itself has no motion, only a swap
+        (sx, sy), resp = cv2.phaseCorrelate(f32[j - 1] * win, f32[j] * win)
+        if resp < .05 or abs(sx) > w * .45 or abs(sy) > h * .45: continue
+        dx += sx; dy += sy; peak = max(peak, float(np.hypot(sx / w, sy / h)))
+    prof = d[max(1, c - 5):c + 6]
+    prof = np.pad(prof, (0, 11 - len(prof))) if len(prof) < 11 else prof
+    m = float(prof.max()) or 1.0; base = float(np.median(d[max(1, c - 15):c + 16]))
+    busy = int((d[a:b + 1] > max(base * 1.6, .35 * float(d[a:b + 1].max()))).sum())
+    tx, ty = dx / w, dy / h
+    dr = "none" if max(abs(tx), abs(ty)) < .08 else (("right" if tx > 0 else "left") if abs(tx) >= abs(ty) else ("down" if ty > 0 else "up"))
+    return {"dx": round(float(tx), 3), "dy": round(float(ty), 3), "dir": dr, "speed": round(peak, 3),
+            "length": round(busy / fps, 3), "profile": [round(float(v) / m, 2) for v in prof]}

@@ -82,7 +82,9 @@ def vignette_map(h, w):
             e = np.clip((d - .55) / .6, 0, 1); m = 1 - v.get("strength", .85) * (e * e * (3 - 2 * e))
         else:
             m = 1 - v.get("strength", .28) * (((xx - w / 2) / (w / 1.4)) ** 2 + ((yy - h / 2.2) / (h / 1.3)) ** 2)
-        _VIG[key] = np.clip(m, 0, 1)[..., None]
+        m = np.clip(m, 0, 1)
+        if v.get("neutral"): m = np.clip(m / max(float(m.mean()), .5), 0, 1.25)   # colour already matched: keep the brightness
+        _VIG[key] = m[..., None]
     return _VIG[key]
 
 def grade(bgr):
@@ -604,9 +606,10 @@ def transitions_post(comp, t, mk=None, fi=0):
         if not (-1 <= q <= 1): continue
         ty = tr.get("type", "whip_left"); s = 1 - abs(q); h, w = comp.shape[:2]
         if ty.startswith("whip"):
-            sign = -1 if ty == "whip_left" else 1
-            off = sign * (w * .5 * (1 + q) ** 2 if q < 0 else -w * .5 * (1 - q) ** 2)
-            comp = np.roll(comp, int(off), 1); comp = motion_blur(comp, min(1, s * 1.3))
+            st = float(tr.get("strength", 1.0)); vert = ty in ("whip_up", "whip_down")
+            sign = -1 if ty in ("whip_left", "whip_up") else 1; size = h if vert else w
+            off = sign * st * (size * .5 * (1 + q) ** 2 if q < 0 else -size * .5 * (1 - q) ** 2)
+            comp = np.roll(comp, int(off), 0 if vert else 1); comp = motion_blur(comp, min(1, s * 1.3 * st), vertical=vert)
         elif ty == "zoom_in":
             z = 1 + .55 * (1 + q) ** 2 if q < 0 else 1 + .55 * (1 - q) ** 2
             comp = _radial(comp, z, s)
@@ -665,10 +668,12 @@ def whip_strength(t):
         s = max(s, 0.6 * max(0, 1 - abs(t - b) / 0.12))
     return s
 
-def motion_blur(img, s):
+def motion_blur(img, s, vertical=False):
     if s < 0.05: return img
     k = int(9 + s * 120) | 1
-    ker = np.zeros((k, k), np.float32); ker[k // 2, :] = 1 / k
+    ker = np.zeros((k, k), np.float32)
+    if vertical: ker[:, k // 2] = 1 / k
+    else: ker[k // 2, :] = 1 / k
     out = cv2.filter2D(img, -1, ker)
     return transform(out, 1 + 0.06 * s)
 
@@ -796,7 +801,9 @@ with (nullcontext() if REUSE else sync_playwright()) as pw:
         if not BAND: comp = transitions_post(fx_post(comp, t, fi), t, mk, fi)
         sx, sy = shake_at(t)
         if sx or sy: comp = transform(comp, 1.03, 0.5, sx, sy)
-        if plan.get("grain"): comp = np.clip(comp + np.random.default_rng(fi).normal(0, plan["grain"], comp.shape[:2])[..., None], 0, 1)
+        if plan.get("grain"):                         # film grain lives in the picture: pure black (bars, night) stays black
+            gn = np.random.default_rng(fi).normal(0, plan["grain"], comp.shape[:2]).astype(np.float32)
+            comp = np.clip(comp + (gn * np.clip(comp.mean(2) * 6, 0, 1))[..., None], 0, 1)
         fo = plan.get("fade_out", 0)
         if fo and t > dur - fo: comp = comp * max(0, (dur - t) / fo)
         if STILLS:

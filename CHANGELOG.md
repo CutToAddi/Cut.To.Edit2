@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.4.0 (2026-12-17): Edit Critic + Fixer - closer clones, honest scores, all on your computer
+- **One honest score (the Judge):** the same scorer runs while building and after render. It scores separately
+  whether cuts are in the right place, whether each cut shows on screen (two look-alike moments hide a cut; that's
+  footage, not timing), the pace, transitions, colour and text. Low scores no longer come from counting one problem
+  twice. On the same Director's Cut remake, the old score said 66; the real result was 90.
+- **Shot Picker 2.0:** every moment of the user's clips gets a look fingerprint and a shot size (close, medium, wide,
+  detail). Close-ups go where the reel has close-ups, and two moments that look the same are never placed side by side.
+- **`check_footage(ref_id, clips)` (new):** before a remake it gives a readiness score and plain advice, for example
+  "the reel has 15 wide shots, your clips have none; add 2-3 wide clips".
+- **Colour Matcher 2.0:** it copies the shape of the reel's tones (a full tone curve, not just averages) and protects
+  skin tones. Clips land about 30% closer to the reel. The reel's vignette and film grain are copied too, without
+  making the picture darker, and black bars stay pure black.
+- **Transition Matcher:** whips go in the reel's direction (left, right, up or down) with its speed and length.
+  Dissolves and wipes last as long as the reel's.
+- **Type Matcher:** text colour, outline, boldness, a box behind the words, capitals, serif or sans, condensed,
+  number of lines and how words appear (word by word, pop or cut) are read from the reel. New caption style `matched`
+  draws them that way.
+- **Fix loop:** after building, a cut that doesn't show gets new, more different footage, and a weak colour match gets
+  stronger. Only the changed shots are rebuilt and the best version is kept. This runs for remakes, presets and
+  `cut_to_music`, and presets and music edits now report their own score.
+- **`rate_edit` (new):** the user's own 1-10 ratings are saved on their computer. After 20 ratings the score re-weights
+  itself to their taste.
+- **Test results** (same clips, same scorer): STRIDE clone went from 89 to 95 (transitions 57 to 92), Director's Cut
+  clone from 90 to 94. Presets stay frame-exact (Digicam 935, Director 399, STRIDE 378 frames). No paid services and no
+  extra tokens: everything runs on the user's computer.
+
 ## 2.3.0 (2026-12-17): Clone a reel WITH its music, from any link
 - **Same music as the reel:** when a reel is cloned, its soundtrack is kept (only the sound; the video is still
   deleted). `remake_reel` plays it by default at the same timing, so the user's clips cut exactly where the reel cuts

@@ -8,7 +8,9 @@
    - CAP.thin_caps     STRIDE: thin, widely spaced capitals on the centre line, word by word as spoken.
    - CAP.serif_header  Director's Cut: a two-line serif heading above the picture band.
    - CAP.oneday        One Day: six small words at fixed places whose heights jump at every cut, plus a footer line.
-   - CAP.clock         One Day: a small mint clock time above a one-line note. */
+   - CAP.clock         One Day: a small mint clock time above a one-line note.
+   - CAP.matched       Type Matcher: text drawn the way a cloned reel draws it - colour, outline, weight, plate,
+                       capitals, condensed or serif, and how it appears (word by word, pop, or hard cut). */
 (function(){
 const V = (k, d) => (window.__THEME && window.__THEME[k]) || d;
 const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -83,5 +85,36 @@ window.CAP.clock = (t, c) => {
   return mk(`<div class="abs" style="left:540px;top:${y}px;transform:translateX(-50%);text-align:center;white-space:nowrap">
     <div style="font:700 ${fs}px/1 ${HELV()};color:${V('clockMint', '#32FFAA')};${sh}">${esc(time)}</div>
     <div style="margin-top:${fs * .55}px;font:400 ${c.note_size ?? 30}px/1 ${HELV()};color:#fff;${sh}">${esc(note)}</div></div>`);
+};
+/* Type Matcher: c.look (or PLAN.text_look) = {color, outline, box, weight, caps, condensed, serif, anim} measured
+   from the reel. The family is chosen from what the reel's letters look like; fonts already ship with Cut To Edit. */
+window.CAP.matched = (t, c) => {
+  const L = Object.assign({}, (window.PLAN && window.PLAN.text_look) || {}, c.look || {});
+  const tx = textOf(c); if (!tx) return null;
+  const w = L.weight || 700;
+  const fam = L.serif ? TIMES() : L.condensed ? (w >= 600 ? "'Bebas', 'Oswald', 'Anton', sans-serif" : "'Oswald', 'Bebas', sans-serif")
+    : w >= 800 ? "'Montserrat', 'Archivo Black', 'Inter Tight', sans-serif" : w <= 300 ? HELV() : "'Inter', " + HELV();
+  let fs = c.size ?? (c.kind === 'title' ? 96 : 54); const y = c.y ?? 1440, out = cl((c.t1 - t) / .1);
+  const nl = Math.max(1, Math.min(3, c.lines ?? L.lines ?? 1)), allW = tx.split(/\s+/).filter(Boolean);
+  const per = (L.condensed ? .46 : L.serif ? .5 : .62) * (L.caps ? 1.1 : 1), est = tx.length / nl * fs * per + (L.box ? fs * .64 : 0);
+  if (est > 1000) fs = Math.max(18, fs * 1000 / est);          // one line, like the reel: shrink to fit the width
+  const anim = L.anim || 'cut', col = L.color || '#ffffff';
+  const stroke = L.outline ? `-webkit-text-stroke:${Math.max(2, fs * .06)}px ${L.outline};paint-order:stroke fill;` :
+    (L.box ? '' : 'text-shadow:0 2px 10px rgba(0,0,0,.55);');
+  const plate = L.box ? `background:${L.box};padding:${fs * .18}px ${fs * .32}px;border-radius:${fs * .12}px;` : '';
+  const ws = c.words && c.words.length ? c.words : tx.split(/\s+/).filter(Boolean).map((x, i, a) => ({ w: x, t: c.t0 + i * Math.min(.18, (c.t1 - c.t0) * .5 / a.length) }));
+  let body = '';
+  if (anim === 'word') ws.forEach(o => { const p = cl((t - o.t + .02) / .07);
+    body += `<span style="display:inline-block;margin:0 ${fs * .14}px;opacity:${p}">${esc(L.caps ? String(o.w).toUpperCase() : o.w)}</span>`; });
+  else if (nl > 1 && allW.length > 1) {                       // the reel's block of 2-3 lines, balanced
+    const per_ = Math.ceil(allW.length / nl), rows = [];
+    for (let i = 0; i < allW.length; i += per_) rows.push(allW.slice(i, i + per_).join(' '));
+    body = rows.map(r => `<div>${esc(L.caps ? r.toUpperCase() : r)}</div>`).join('');
+  } else body = esc(L.caps ? tx.toUpperCase() : tx);
+  const p0 = cl((t - c.t0) / .14), sc = anim === 'pop' ? .8 + .2 * (1 - Math.pow(1 - p0, 3)) + .06 * Math.sin(p0 * Math.PI) : 1;
+  if (t < c.t0 - .02) return null;
+  return mk(`<div class="abs" style="left:540px;top:${y}px;transform:translate(-50%,-50%) scale(${sc});opacity:${out * (anim === 'pop' ? p0 : 1)};
+    white-space:nowrap;text-align:center;${plate}font:${w} ${fs}px/1.08 ${fam};letter-spacing:${L.condensed ? '.01em' : L.caps ? '.04em' : '-.01em'};
+    color:${col};${stroke}">${body}</div>`);
 };
 })();
