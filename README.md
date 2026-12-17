@@ -219,8 +219,17 @@ Give it your clips and Cut To Edit copies the reel's edit, not just its look:
 - **True colour match.** It measures the reel's grade (highlight and shadow tint, colour strength, contrast) and
   adjusts every clip to it, so your clips match the reel and each other.
 - **Cuts on the beat.** If the reel cuts to the beat, so does yours, on the beat of the soundtrack.
-- **Checks itself first.** Before you see anything it compares the result with the reel, fixes the biggest
-  difference, and gives you a "how close is it" score out of 100 with the side-by-side.
+- **Same shot sizes, no look-alikes.** Close-ups go where the reel has close-ups and wide shots where it has wide
+  shots, and two moments that look the same are never put side by side (a cut between them wouldn't show).
+- **Transitions that move the same way.** Whips go in the reel's direction, at its speed and length. Dissolves and
+  wipes last as long as the reel's.
+- **Text drawn the reel's way.** Colour, outline, boldness, a box behind the words, capitals, and how the words
+  appear (word by word, a pop, or a hard cut).
+- **Checks and fixes itself.** Before you see anything it scores the result against the reel, gives cuts that don't
+  show new footage, strengthens the colour if it's off, and keeps the best version. You get a "how close is it" score
+  out of 100 with the side-by-side. Ask *"are my clips right for this reel?"* first and it tells you what footage
+  would get closer. Tell it how good an edit is (*"that's an 8"*) and after 20 ratings the score learns your taste.
+  All of this runs on your computer.
 - Talking to camera? It keeps your words and copies the reel's cut rhythm, zooms, colour and caption position instead.
 
 ### Or copy the style only
