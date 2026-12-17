@@ -7,7 +7,6 @@ subject cut-out text, story cards, sound design, original music and a cinematic 
 The AI client does the creative planning; everything renders locally on the user's machine."""
 import sys, os, re, json, uuid, shutil, subprocess, threading, time, functools
 from pathlib import Path
-from typing import Literal
 import cv2, numpy as np
 from mcp.server.mcpserver import MCPServer, Image
 from mcp.server.mcpserver.exceptions import ToolError
@@ -17,7 +16,7 @@ INSTRUCTIONS = (
     "Cut To Edit edits short vertical videos (Reels/Shorts/TikTok) on the user's computer. When the user wants an edit, "
     "call begin_edit FIRST (update check, new vs returning user), then get_playbook. The user's one-liner is 'Edit my video with Cut To Edit' (or anything like 'edit my video'): answer it by "
     "starting the guided questionnaire, ALWAYS in this order, ONE question per message, plain friendly words, numbered "
-    "options with a recommended default: (1) STYLE first - show_styles (picture menu + 'help me choose' + 'use the style of a reel I "
+    "options with a recommended default: (1) STYLE first - show_styles (picture menu + 'help me choose' + 'copy a reel I "
     "love: paste its Instagram link' + 'describe your own style'), and ask them to share clips (Downloads + file names, in script order) and the script; (2) clips -> "
     "start_project; (2b) MUSIC right away, before anything is cut: 'do you have a song you want this cut to?' - their song is "
     "LISTENED TO FIRST and the edit is built on its beats: a montage of clips -> cut_to_music(clips, song) (instead of start_project), "
@@ -324,11 +323,13 @@ CLONE_STEPS = (
     "id 'cloned-<short-name>', label like 'Cloned: <creator or topic>', and defaults built ONLY from existing building "
     "blocks (caption styles, transition_style, look, camera, punch, cards, music_mood/bpm, snap_to_beat, fonts). Pass "
     "ref_id so the style gets a preview picture. Then save_choices(style=<that id>).\n"
-    "3. Ask for their own footage and words. Use remake_reel(ref_id, clips) to adapt structure, pacing and style. "
-    "Follow its NEXT steps. Default to original music, or pass song= for music they own or have licensed, "
-    "or music='none'. Never infer rights from a link, file or login. Only if the user explicitly declares ownership "
-    "or a license for the reference audio, pass reference_audio_rights='owned' or 'licensed' when studying it "
-    "and again with music='reel' when requested. If audio wasn't retained, study it again with that declaration.\n"
+    "3. EXACT COPY (default when the user wants 'the same edits'): ask for their clips (any footage - phone, camera, "
+    "b-roll, talking to camera; several files are fine) and call remake_reel(ref_id, clips). It copies the reel shot by "
+    "shot (lengths, cuts, transitions, camera moves, when text shows), matches the colour, and plays THE REEL'S OWN MUSIC "
+    "at the same timing (reel_sound above), so their clips cut exactly where the reel cuts on the same song. Self-checks "
+    "and gives a closeness score. Follow its NEXT steps.\n"
+    "   Music: the reel's own sound is the default - don't ask. Only if they want something else: their own song "
+    "(song='<file>'), an original track (music='ours') or none (music='none').\n"
     "   STYLE ONLY (they want the look on a normal edit of their own talk): start_project as usual, then "
     "compare_with_reel(project_id, plan, ref_id) and ask 'Does this look like the reel?'.\n"
     "Never put the creator's own footage, logo or face in the user's video - their clips replace the reel's shots.")
@@ -345,13 +346,9 @@ def _study(video_path, ref_meta=None):
     return rid, res, short
 
 
-ReferenceAudioRights = Literal["owned", "licensed"]
-
-
-def _keep_sound(rid, video, reference_audio_rights):
-    """Extract only explicitly cleared audio, never the default soundtrack."""
-    if reference_audio_rights not in ("owned", "licensed"):
-        return None
+def _keep_sound(rid, video):
+    """Keep the reel's own soundtrack (audio only) with its study, listened to like any song: so a clone can use the
+    SAME music at the SAME timing. -> short description for Claude, or None when the reel is silent."""
     from cuttoedit.engine import beatmap as BM
     rd = env.HOME / "refs" / rid; snd = rd / "sound.m4a"
     r = subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-i", str(video), "-vn", "-map", "0:a:0?", "-c:a", "aac", "-b:a", "192k", str(snd)],
@@ -364,17 +361,18 @@ def _keep_sound(rid, video, reference_audio_rights):
         except Exception: pass
     (rd / "sound.json").write_text(json.dumps(info))
     m = info.get("map")
-    return "Reference audio available by explicit request only: " + (BM.summary(m) if m else "no steady beat")
+    return ("the reel's own music is kept: " + (BM.summary(m) if m else "no steady beat (ambient / voice)") +
+            " - remake_reel uses it by default, at the same timing as the reel")
 
 
-def _analyze_reference_impl(video_path: str, reference_audio_rights: ReferenceAudioRights | None = None) -> list:
+def _analyze_reference_impl(video_path: str) -> list:
     src = _resolve_video(video_path)
     rid, res, short = _study(src, {"source": str(src)})
-    snd = _keep_sound(rid, src, reference_audio_rights)
+    snd = _keep_sound(rid, src)
     return [json.dumps({"ref_id": rid, "reel_sound": snd, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
 
 
-def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | None = None, reference_audio_rights: ReferenceAudioRights | None = None) -> list:
+def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | None = None) -> list:
     from cuttoedit import reel
     try:
         got = reel.download(link, use_browser_login, browser)
@@ -387,9 +385,9 @@ def _clone_reel_impl(link: str, use_browser_login: bool = False, browser: str | 
                 "one). If they send a file instead: analyze_reference(<file name>)."]
     try:
         rid, res, short = _study(got["path"], {"link": got["url"], "creator": got.get("creator"), "handle": got.get("handle")})
-        snd = _keep_sound(rid, got["path"], reference_audio_rights)
+        snd = _keep_sound(rid, got["path"])
     finally:
-        reel.forget(got["path"])
+        reel.forget(got["path"])          # the video itself is not kept - only its sound, for the user's remake
     head = {"ref_id": rid, "reel": {"link": got["url"], "creator": got.get("creator"), "used_browser_login": got["used_login"]},
             "reel_sound": snd}
     return [json.dumps({**head, **short}, indent=1) + "\n\n" + CLONE_STEPS] + [Image(path=p) for p in res["images"]]
@@ -523,16 +521,10 @@ def _finish_like(tl, scans):
     return out
 
 
-def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, colour_strength=.85, length=None, locks=None, keep_from=None,
-                 song=None, reference_audio_rights=None):
+def _remake_impl(ref_id, clips, mode="auto", music="reel", colour_match=True, colour_strength=.85, length=None, locks=None, keep_from=None,
+                 song=None):
     from cuttoedit.engine import remake as R, judge as J
-    rd, rm = _ref(ref_id)
-    if music == "reel" and not song:
-        if reference_audio_rights not in ("owned", "licensed"):
-            raise ValueError("Reference audio requires explicit ownership or license confirmation. Otherwise use music='ours'.")
-        if not (rd / "sound.m4a").is_file():
-            raise ValueError("No reference audio available. Study again with reference_audio_rights or use music='ours'.")
-    a = json.loads((rd / "analysis.json").read_text()); tl = a.get("timeline")
+    rd, rm = _ref(ref_id); a = json.loads((rd / "analysis.json").read_text()); tl = a.get("timeline")
     if not tl or not tl.get("shots"):
         raise ValueError("this reel was studied by an older version of Cut To Edit - study it again with clone_reel, then remake")
     names = clips if isinstance(clips, list) else [x for x in re.split(r"\s*\|\s*|\n", str(clips)) if x.strip()]
@@ -552,12 +544,8 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
     song_m = None; reel_sound = None
     if song:                                              # the user's own song: listen first
         from cuttoedit.engine import beatmap as BM
-        song_p = _resolve_file(song, SONG_EXT, "song")
-        source = Path(rm["source"]) if rm.get("source") else None
-        if (env.HOME / "refs").resolve() in song_p.resolve().parents or (source and source.exists() and song_p.samefile(source)):
-            raise ValueError("Use music='reel' with explicit rights for reference audio.")
-        song_m = BM.analyse(song_p)
-    elif music == "reel":
+        song_p = _resolve_file(song, SONG_EXT, "song"); song_m = BM.analyse(song_p)
+    elif music in ("reel", "auto") and (rd / "sound.m4a").exists():     # DEFAULT: the reel's own music, same timing
         sj = json.loads((rd / "sound.json").read_text()) if (rd / "sound.json").exists() else {}
         talky = float(a.get("speech", {}).get("talking_share") or 0) > .5 and not sj.get("beat_music")
         if mode == "talking" and talky:                    # someone else's voice under the user's voice: no
@@ -569,7 +557,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
                                        "beat_energy": [], "duration": sj.get("duration") or 999, "beat_s": .5}
     if reel_sound is not None and mode == "montage" and not length:
         song_st = 0.0                                      # the reel's cut map on the reel's own song: nothing moves
-        fixes.append("using the cleared reference audio for timing")
+        fixes.append("the reel's own music plays at the same timing - your clips cut exactly where the reel cuts")
     elif mode == "montage" and song_m and (song_m.get("beats") or not reel_sound):   # cuts moved onto THEIR song's beats
         ds = [s_["d"] for s_ in tl["shots"]]
         if length: ds = [x * float(length) / max(1e-3, sum(ds)) for x in ds]
@@ -665,7 +653,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
                                               "starts": [0.0] + [b[0] for b in bounds], "trans": trans, "fx": fx,
                                               "slots": [{k_: v for k_, v in sl.items() if k_ in ("clip", "in", "d", "speed", "hold")} for sl in (shots_raw or [])],
                                               "frames": R.count_frames(d / "cut.mp4")}))
-    music_said = ("cleared reference audio" if reel_sound is not None else
+    music_said = ("the reel's own music, same timing as the reel" if reel_sound is not None else
                   "their own song, cuts on its beats" if song_m else "none" if music == "none" else f"an original track at {bpm} BPM")
     if mode == "montage":
         try: chk["footage"] = R.check_footage(tl, scans)
@@ -675,7 +663,7 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
     if shots: head["shot_list"] = shots
     if text_slots: head["text_slots"] = text_slots
     steps = ("NEXT:\n1. Tell the user in 2-3 plain lines what you built: " + (
-        "their clips arranged around the reference structure and pacing" if mode == "montage" else
+        "their clips cut into the reel's shots in the same order and lengths" if mode == "montage" else
         "their talking clip, with the reel's cut rhythm, transitions and colour") +
         f", and the closeness score ({chk['score']}/100" + (f"; weakest: {chk['fix_first']}" if chk.get("fix_first") else "") + ")." +
         (" Their footage readiness is low - give self_check.footage.advice in one plain line (what clips would get closer)."
@@ -690,8 +678,8 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
         "4. Style, fonts, colours, footage and extras are pre-answered from the reel (change any with save_choices if "
         "they ask - e.g. their brand font, a logo or their own music). Then: storyboard -> their OK -> render. After render_status says done, call "
         "compare_with_reel(project_id, ref_id) - it shows the side-by-side with the final closeness score.\n"
-        "Use their own footage and words. Keep the selected soundtrack with render(music='auto'). "
-        "Never add the reference audio at render time.\n"
+        "Never put the reel's footage, logo or the creator's face in it - the user's clips replace every shot. The reel's own "
+        "music plays by default (music='reel'); render with music='auto' and it is used - don't add it again.\n"
         "TIMING IS ALREADY FRAME-EXACT: the montage is cut on the reel's shot lengths to the frame and the self-check confirms "
         "each cut on the real picture. Never rebuild, re-time or re-measure the montage yourself with scripts or ffmpeg - "
         "if a score part is low, follow its fix_first tip with this tool's own options (more clips, colour_strength, "
@@ -702,18 +690,19 @@ def _remake_impl(ref_id, clips, mode="auto", music="ours", colour_match=True, co
 
 
 @mcp.tool()
-def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: str = "ours", colour_match: bool = True,
+def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: str = "reel", colour_match: bool = True,
                 colour_strength: float = 0.85, length_s: float | None = None, locks: list[dict] | None = None,
-                keep_from: str | None = None, song: str | None = None,
-                reference_audio_rights: ReferenceAudioRights | None = None):
+                keep_from: str | None = None, song: str | None = None):
     """Remake a studied reel (clone_reel / analyze_reference first) on the user's OWN clips - any footage: phone, camera,
-    drone, b-roll or talking to camera. Adapt structure, pacing and style with the user's own words.
-    Self-checks the result and returns a 0-100 closeness score.
+    drone, b-roll or talking to camera. Copies the reel's timeline shot by shot (each shot's length, how it starts -
+    cut/whip/zoom/flash - the camera move, when text appears and where), matches the colour of every clip to the reel and
+    to each other, and lines cuts up with the beat of our soundtrack like the reel does. Self-checks the result against
+    the reel before you show anything and returns a 0-100 closeness score.
     clips = file names in Downloads (several allowed). mode = "auto" (talking-to-camera reels + a talking clip keep the
     user's speech; otherwise a montage that fills each shot with their best moments), "montage" or "talking".
-    Default music="ours" generates an original track. Use song= for a track the user owns or has licensed,
-    or music="none". Only use music="reel" if the user explicitly declared ownership or a license for this audio.
-    Pass reference_audio_rights="owned" or "licensed" at analysis and remake. length_s = optional target length (the reel's rhythm is scaled to fit, cuts moved onto the song's beats).
+    music = "reel" (DEFAULT: the reel's OWN music at the same timing - an exact clone: their clips cut where the reel cuts,
+    on the same song), "ours" (an original soundtrack at the reel's tempo) or "none" (no music, they add a sound in the
+    app). length_s = optional target length (the reel's rhythm is scaled to fit, cuts moved onto the song's beats).
     LOCKS (when the user likes a shot or transition and wants to rebuild the rest): keep_from = the earlier project_id,
     locks = [{"shot": 3}] keeps shot 3 exactly as before (footage + transition), {"shot": 3, "clip": "a.mp4", "at_s": 2.5}
     pins footage, {"shot": 5, "transition": "dissolve" | "mask" | "cut" | "keep" | any transition name} pins the
@@ -721,7 +710,7 @@ def remake_reel(ref_id: str, clips: str | list[str], mode: str = "auto", music: 
     listened to first and the reel's cuts are moved onto its beats (pass it here - never add a song only at render).
     May return a pending task_id: then call check_task."""
     return _bounded("remaking the reel on your clips", _remake_impl, ref_id, clips, mode, music, colour_match, colour_strength,
-                    length_s, locks, keep_from, song, reference_audio_rights)
+                    length_s, locks, keep_from, song)
 
 
 def _check_footage_impl(ref_id, clips):
@@ -1501,28 +1490,26 @@ def _preview_impl(project_id: str, plan: dict | None, times: list[float]) -> lis
 
 
 @mcp.tool()
-def analyze_reference(video_path: str, reference_audio_rights: ReferenceAudioRights | None = None):
-    """Study the structure, pacing and style of a reference FILE (full path or file name): every cut and its transition
+def analyze_reference(video_path: str):
+    """Study a reference video FILE the user wants to imitate (full path or file name): every cut and its transition
     type, camera moves, faces/framing, split screen, on-screen text (position, size, colours, how often it changes),
     words per second and per caption, music tempo and beat-sync, SFX, colour grade. Returns the numbers plus sheets to
     look at (contact sheet, transitions, caption close-ups, key frames) and a ref_id for save_template /
-    compare_with_reel. Leave the original file untouched. Only retain audio if the user explicitly confirms
-    reference_audio_rights ("owned" or "licensed"). For an Instagram/TikTok/Shorts LINK use clone_reel instead. May return a pending task_id: then
+    compare_with_reel. For an Instagram/TikTok/Shorts LINK use clone_reel instead. May return a pending task_id: then
     call check_task."""
-    return _bounded("studying the reference video", _analyze_reference_impl, video_path, reference_audio_rights)
+    return _bounded("studying the reference video", _analyze_reference_impl, video_path)
 
 
 @mcp.tool()
-def clone_reel(link: str, use_browser_login: bool = False, browser: str | None = None, reference_audio_rights: ReferenceAudioRights | None = None):
+def clone_reel(link: str, use_browser_login: bool = False, browser: str | None = None):
     """The user pasted a reel / video link - Instagram, YouTube (any link: watch, shorts, youtu.be, mobile), TikTok,
     Facebook, X, Vimeo or most other sites - and wants their video edited like it. Downloads it to THEIR computer, studies
-    its structure, pacing and style, deletes the download after analysis and returns measurements, sheets and a ref_id.
-    Only retain audio if the user explicitly confirms reference_audio_rights ("owned" or "licensed"). Never assume
-    rights from a link or login. Analysis can start immediately.
-    Leave use_browser_login false: if Instagram needs a login, this tells you to ASK the user, and only after a
+    it in depth (same as analyze_reference), keeps the reel's MUSIC for the remake (same song, same timing), deletes the
+    video, and returns the measurements, sheets to look at and a ref_id. Use it the moment a link appears - no need to ask
+    first. Leave use_browser_login false: if Instagram needs a login, this tells you to ASK the user, and only after a
     clear yes call again with use_browser_login=true.
     May return a pending task_id: then call check_task."""
-    return _bounded("fetching and studying the reel", _clone_reel_impl, link, use_browser_login, browser, reference_audio_rights)
+    return _bounded("fetching and studying the reel", _clone_reel_impl, link, use_browser_login, browser)
 
 
 def _ref(ref_id):
@@ -1620,8 +1607,8 @@ def edit_my_video() -> str:
 
 
 CLONE_PROMPT_NAME = "clone_this_reel"
-CLONE_PROMPT_DESCRIPTION = "Use a reel’s structure, pacing and style with your own footage and words. Start with original music or a track you own or have licensed."
-CLONE_PROMPT_TEXT = "Study the structure, pacing and style of my reference reel. Ask for the link, my footage and my words. Use original music or a track I own or have licensed. Only use reference audio if I explicitly confirm I own it or have a license."
+CLONE_PROMPT_DESCRIPTION = "Clone this reel with Cut To Edit \u2013 paste an Instagram, TikTok or YouTube Shorts link and get the same edits on your own clips."
+CLONE_PROMPT_TEXT = "Clone this reel with Cut To Edit. I'll paste a reel link (Instagram, TikTok or YouTube Shorts) - ask me for the link, then for my clips, and copy its edits onto my clips shot by shot."
 
 
 @mcp.prompt(name=CLONE_PROMPT_NAME, title="Clone this reel", description=CLONE_PROMPT_DESCRIPTION)
@@ -1659,7 +1646,7 @@ CONNECT IT
 USE IT - just say: "Edit my video with Cut To Edit"
   (or pick "Edit my video with Cut To Edit" from the + menu). Then answer a few quick questions:
   1. Style - pick a number from the style menu, say "help me choose", or paste an Instagram reel link whose look
-     you love ("Clone this reel: instagram.com/reel/...") - it adapts the pacing and style to your footage and words
+     you love ("Clone this reel: instagram.com/reel/...") - it studies the reel and copies the style
      ... or describe the look you want ("my own style: bold yellow captions, dark and moody, fast") and it builds
      your own style ... or say "community styles" to use a style shared by other editors (and "share my style" to share yours)
 
@@ -1835,7 +1822,7 @@ def show_styles():
     return ["STYLE MENU - show the picture, then ask exactly this (plain words, one short line per style):\n"
             "'Which editing style do you like for this video?'\n" + "\n".join(rows) +
             "\nOr:\n- Not sure? Say 'help me choose' - I'll pick the best one from your script and clips.\n"
-            "- Love another creator's look? Paste the Instagram reel link (or send the video) and I'll adapt its pacing and style to your footage and words.\n"
+            "- Love another creator's look? Paste the Instagram reel link (or send the video) and I'll copy its style.\n"
             "- Want your own style? Describe the look you want (captions, colours, pace, music) and I'll build it for you.\n"
             "- Want to see styles other editors made? Say 'community styles'.\n"
             "- Montage of clips or photos, no talking? Try an exact Style Mixer preset: Digicam Recap, Director's Cut, STRIDE, "
@@ -2245,7 +2232,7 @@ def save_choices(project_id: str, style: str = "", font: str = "", colors: list[
 
 def _todo(c):
     todo = []
-    if not c.get("style"): todo.append("STYLE: show_styles - pick a number / 'help me choose' / send a style reference / describe their own style")
+    if not c.get("style"): todo.append("STYLE: show_styles - pick a number / 'help me choose' / send a video to copy / describe their own style")
     if not c.get("music"): todo.append("MUSIC (ask right after the clips, BEFORE the storyboard): 'Do you have a song you want this cut to? "
                                        "Put it in Downloads and tell me the name - or I make an original track, or none (add a sound in the app).' "
                                        "Their song -> cut_to_music (montage of clips) / fit_music (talking video) / song= (preset, remake) FIRST, "
@@ -2292,6 +2279,9 @@ def render(project_id: str, plan: dict | None = None, holds: list[dict] | None =
     if (d / "remake.json").exists():                       # remember where the remake lands, for its final self-check
         rj = json.loads((d / "remake.json").read_text()); rj["output"] = str(output); (d / "remake.json").write_text(json.dumps(rj))
         if rj.get("ref_id"): JOBS[jid]["after"] = "This is a reel remake: when done, call compare_with_reel(project_id, ref_id) for the final side-by-side and closeness score."
+        if rj.get("ref_id") and music != "none":
+            JOBS[jid]["after"] += (" Tell the user at export: You're responsible for music rights when posting. "
+                                  "You can use an original track or your own music instead.")
     threading.Thread(target=_render_job, args=(jid, d, p, hl, music, output), daemon=True).start()
     return json.dumps({"job_id": jid, "warnings": warn, "note": "rendering takes roughly 20-60 s per second of video; call render_status(job_id) - it waits up to ~40 s for progress, so call it again only when it says so"})
 
