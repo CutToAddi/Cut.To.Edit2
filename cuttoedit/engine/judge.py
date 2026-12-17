@@ -190,7 +190,7 @@ def judge(tl, plan=None, planned=None, visible=None, got=None, mode="montage"):
     tip = None if (fix is None or parts[fix] >= 85) else TIPS[fix]
     if talk and parts.get("cut_timing", 100) < 70:
         tip = ("this reel cuts faster than a talking video can (a cut only fits between words), so many of its cuts are "
-               "left out. For closer pacing, remake it as a montage (mode='montage') with b-roll clips")
+               "left out. For a closer copy, remake it as a montage (mode='montage') with b-roll clips")
     return {"score": score, "parts": parts, "missed_cuts": len(reel_cuts) - matched,
             "invisible_cuts": (len(planned) - len(visible)) if visible is not None else None,
             "fix_first": tip, "weights": "your ratings" if w != DEFAULT_W else "default"}
