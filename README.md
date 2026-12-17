@@ -235,9 +235,14 @@ Cut To Edit then:
 3. **Tells you in five plain lines** what makes that style, then saves it as a new style of your own ("Cloned: …"),
    with a picture in the style menu so you can reuse it.
 4. **Shows a side-by-side:** the reel on top, your clip in that style underneath. Say what to change, or "looks good".
-5. **Deletes the downloaded reel.** Only the style is kept.
+5. **Deletes the downloaded reel.** Only the style and the reel's music are kept.
 
-It copies the **style**, never the content: not the creator's footage, music, logo or words.
+**Same music as the reel.** A remake plays the reel's own song at the same timing, so your clips cut exactly where
+the reel cuts. Prefer something else? Give it your own song, ask for an original track, or none. The creator's
+footage and logo are never used: your clips replace every shot.
+
+**Any link works:** Instagram, YouTube (watch, Shorts, youtu.be, mobile links), TikTok, Facebook, X, Vimeo and most
+other video sites. Long videos: the first 3 minutes are used.
 
 **If Instagram asks for a login:** Instagram often only shows reels to logged-in visitors. Cut To Edit tries without a
 login first. If that fails, it asks you before using the Instagram login from your web browser, and only for that one

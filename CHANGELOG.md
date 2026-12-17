@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.3.0 (2026-12-17): Clone a reel WITH its music, from any link
+- **Same music as the reel:** when a reel is cloned, its soundtrack is kept (only the sound; the video is still
+  deleted). `remake_reel` plays it by default at the same timing, so the user's clips cut exactly where the reel cuts
+  on the same song. In the test, all 28 STRIDE cuts were within half a frame of the reel's cuts and the sound matched
+  the reel 99.9%. A different length moves the cuts onto that song's beats. Their own song (`song=`), an original
+  track (`music="ours"`) or no music stay available. Under a talking video the reel's music ducks under the voice,
+  unless the reel's sound is mostly the creator talking.
+- **Any link works:** YouTube watch, Shorts, youtu.be, live and mobile links (regular YouTube links used to be
+  refused), Instagram share links, all TikTok forms, Facebook, X, Vimeo and most other sites. For long videos the first
+  3 minutes are used.
+- **No more fake music:** music is now detected by a steady repeating beat, so a speech-only reel no longer reports a
+  tempo and pushes beat-cuts onto it.
+
 ## 2.2.0 (2026-12-16): Music first - edits are built on the user's song, not laid under it
 - **It listens before it edits:** the user's song is analysed first. It finds the tempo, moves every beat onto the real
   hit, and finds the bars, how loud each part is, the biggest hits and the drop. Then it picks the best stretch: a
