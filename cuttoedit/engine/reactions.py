@@ -116,23 +116,30 @@ def check(beats, duration):
             at = [_num(v, f"beat {i} at", 0, 1) for v in at]
         if b.get("look", "scene") not in ("scene", "face"): raise ValueError(f"beat {i}: look must be scene or face")
         if b.get("music", "auto") not in ("auto", "on", "off"): raise ValueError(f"beat {i}: music must be auto, on or off")
+        who = b.get("who")
+        if who not in (None, "left", "right", "both"): raise ValueError(f"beat {i}: who must be left, right or both")
+        tension = _num(b.get("tension", dict(hook=5, setup=3, fail=8, reaction=6, payoff=9, breather=2).get(job, 6)), f"beat {i} tension", 0, 10)
         d = (e - s) / speed
         out.append(dict(start=s, end=e, hit=hit, job=job, move=move, speed=speed, zoom=zoom, at=at, look=b.get("look", "scene"),
                         music=b.get("music", "auto"), sound=b.get("sound"), text=str(b.get("text") or "").strip()[:90],
-                        color=b.get("color", "red"), happens=str(b.get("happens", "")), why=str(b.get("why", "")),
+                        color=b.get("color", "red"), who=who, tension=tension, hold=bool(b.get("hold")), meme=b.get("meme"), happens=str(b.get("happens", "")), why=str(b.get("why", "")),
                         t0=clock, t1=clock + d, h=clock + (hit - s) / speed)); clock += d
     jobs = [b["job"] for b in out]; n = len(out)
     if "payoff" not in jobs: bad.append("There is no payoff. Find the win, the laugh or the last line this story ends on.")
     if sum(b["move"] == "wasted" for b in out) > 1: bad.append("WASTED works once. Keep it for the best fail.")
+    if "payoff" in jobs:
+        k = n - 1 - jobs[::-1].index("payoff")
+        if out[k]["tension"] < max(b["tension"] for b in out): notes.append("Something earlier feels bigger than the payoff. Move the ending, or lower what comes before it.")
+        rise = [b["tension"] for b in out[:k] if b["job"] in ("try", "fail")]
+        if len(rise) > 2 and rise[-1] <= rise[0]: notes.append("Tension does not grow from the first try to the last. Reorder nothing: cut the weaker middle tries.")
+        if k > 1 and max(b["tension"] for b in out[max(0, k - 2):k]) > 8.5 and not any(b["music"] == "off" or b["job"] == "breather" for b in out[max(0, k - 2):k]): notes.append("Take something away just before the payoff: music off, or a breath. Quiet makes it bigger.")
     if any(b["start"] < a["start"] - .01 for a, b in zip(out[1:], out[2:])): notes.append("Beats are out of order. Only the hook should jump ahead.")
     for i, b in enumerate(out):
         if b["job"] == "fail" and b["end"] - b["hit"] < .5 and not (i + 1 < n and jobs[i + 1] in ("reaction", "payoff")):
             notes.append(f"Beat {i + 1}: the fail has no reaction. Show a face, or hold the shot longer.")
-        if b["job"] == "reaction" and b["look"] == "scene" and b["at"] is None and b["move"] != "none":
-            notes.append(f"Beat {i + 1}: a reaction needs a face. Set look='face' or at=[x, y].")
     used = [b["sound"] for b in out if b["sound"] and b["sound"] != "none"]
     for s in {s for s in used if used.count(s) > 1 and "bleep" not in s}: notes.append(f"'{s}' plays {used.count(s)} times. Use a different sound.")
-    if sum(b["move"] == "crash_zoom" for b in out) > max(2, n * .35): notes.append("Too many crash zooms. Keep the ones where the face changes.")
+    if sum(b["move"] == "crash_zoom" for b in out) > max(2, n * .4): notes.append("Too many crash zooms. Keep the ones where the face changes.")
     if sum(b["move"] != "none" for b in out) > max(2, n * .6): notes.append("Most beats have a move. Let more of them play untouched.")
     if out[0]["t1"] > 4 and not out[0]["text"]: notes.append("The first beat is long and has no text. Can a stranger tell what the goal is?")
     if not 12 <= clock <= 75: notes.append(f"The edit is {clock:.0f} s long. 25 to 50 s usually works.")
@@ -164,8 +171,12 @@ def song_cues(beats, song_hit, song_start=0.0):
     return out
 
 
-def pick_sounds(beats, have):
+def pick_sounds(beats, have, teaser=0):
     used, out = [], []
+    if teaser:                                       # the cold open: a hit, then a rewind into the real start
+        boom, back = next((x for x in ("meme-vine-boom", "boom") if x in have), None), next((x for x in ("meme-rewind", "whoosh") if x in have), None)
+        if boom: out.append(dict(t=.7, type=boom, vol=.55 if boom.startswith("meme-") else .4)); used.append(boom)
+        if back: out.append(dict(t=round(max(0, teaser - .25), 3), type=back, vol=.35))
     for b in beats:
         s = b["sound"]
         if s == "none": continue
@@ -200,13 +211,33 @@ def overlay(t0, t1, text, color, y=TOP):
         f"font:700 {size}px/1.17 'Avenir Next','Montserrat','Inter Tight',sans-serif\">{rows}</div></div>"))
 
 
-def plan(beats, have, music_file=None, stacked=False):
-    p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have), shake=[], fx=[], music_choice="none")
+MEMES = env.USER_TEMPLATES / "gaming-memes" / "memes"         # optional pack the user can add
+
+
+def picture(t0, t1, body):
+    p = .3
+    return dict(type="html", layer="front", t0=round(t0 - p, 3), t1=round(t1 + p, 3), html=
+                f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .005:.3f} - var(--t))*1000,1))">{body}</div>')
+
+
+def sprite(name, t0, t1, stacked):
+    """An animated meme in the corner of the game, never over the players."""
+    all_ = json.loads((MEMES / "sprites.json").read_text())
+    if name not in all_: raise ValueError(f"no meme called '{name}'. Available: {', '.join(all_)}")
+    s = all_[name]; w = 300; h = w * s["h"] / s["w"]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,var(--t)*{s['fps']},1),{s['frames']})"
+    return picture(t0, t1, f'<div style="--f:{f};position:absolute;left:135px;top:{(TOP - 60 if stacked else 860) - h:.0f}px;width:{w}px;height:{h:.0f}px;background-image:url(\'{(MEMES / s["file"]).as_uri()}\');background-repeat:no-repeat;'
+                   f'background-size:{c * 100}% {r * 100}%;background-position:calc(mod(var(--f),{c})*{100 / (c - 1):.4f}%) calc(round(down,var(--f)/{c},1)*{100 / (r - 1):.4f}%)"></div>')
+
+
+def plan(beats, have, music_file=None, stacked=False, teaser=0):
+    p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have, teaser), shake=[], fx=[], music_choice="none")
     for i, b in enumerate(beats):
         if b["job"] == "fail": p["shake"].append(dict(t=round(b["h"], 3), amp=16))
         if b["move"] == "wasted":
             p["fx"].append(dict(t0=round(b["h"], 3), t1=round(b["t1"], 3), type="bw"))
-            if not b["text"]: b = dict(b, text="*WASTED*")
+            if (MEMES / "wasted.png").exists(): p["overlays"].append(picture(b["h"] + .3, b["t1"], f'<img src="{(MEMES / "wasted.png").as_uri()}" style="position:absolute;left:140px;width:800px;top:{TOP - 60 if stacked else 1300}px;translate:0 -50%;scale:calc(1 + .5*(1 - min(1,max(0,var(--t) - .3)/.12)))">'))
+            elif not b["text"]: b = dict(b, text="*WASTED*")
+        if b["meme"] and (MEMES / "sprites.json").exists(): p["overlays"].append(sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked))
         if b["text"]:
             a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" else b["t0"]
             z = b["t1"] if b["t1"] - a > .8 or i + 1 == len(beats) or beats[i + 1]["text"] else min(beats[i + 1]["t1"], a + 1.2)
@@ -217,73 +248,10 @@ def plan(beats, have, music_file=None, stacked=False):
 
 
 # ------------------------------------------------------------------ cutting
-def ramp(b, t):
-    """Zoom at t seconds into the finished beat. A crash zoom starts on the hit, is there in 0.2 s, then creeps."""
-    d = b["t1"] - b["t0"]; h = b["h"] - b["t0"]; z = b["zoom"] - 1
-    if b["move"] == "crash_zoom":
-        if t < h: return 1.0
-        k = min(1, (t - h) / .2); return 1 + z * (.9 * (1 - (1 - k) ** 3) + .1 * min(1, (t - h) / max(.3, d - h)))
-    if b["move"] in ("push_in", "slow_motion"): k = t / max(.1, d); return 1 + z * k * k * (3 - 2 * k)
-    return b["zoom"]
-
-
-def _frames(path, start, length, size, crop=None):
-    w, h = size; vf = (f"crop={crop}," if crop else "") + f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps=60"
-    p = subprocess.Popen([env.ffmpeg(), "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length + .2:.3f}", "-i", str(path), "-an", "-vf", vf,
-                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
-    n = w * h * 3
-    try:
-        while len(buf := p.stdout.read(n)) == n: yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
-    finally: p.kill(); p.wait(); p.stdout.close()
-
-
-def _zoomed(fr, z, at):
-    if z <= 1.001: return fr
-    h, w = fr.shape[:2]; cw, ch = w / z, h / z
-    x, y = min(max(at[0] * w - cw / 2, 0), w - cw), min(max(at[1] * h - ch / 2, 0), h - ch)
-    return cv2.warpAffine(fr, np.float32([[z, 0, -x * z], [0, z, -y * z]]), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-
-
 def _tempo(speed):
     out = []
     while speed < .5: out.append("atempo=0.5"); speed /= .5
     return ",".join(out + [f"atempo={speed:.4f}"])
-
-
-def cut(beats, scene, out, face=None, offset=0.0, scene_crop=None, face_crop=None, audio="scene", log=lambda s: None):
-    """Write the beats as one 1080x1920 clip. offset = seconds the face video started before the scene video."""
-    size = (W, TOP) if face else (W, H); low = (W, H - TOP); tmp = Path(out).with_suffix(".video.mp4"); total = 0
-    enc = subprocess.Popen([env.ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                            "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
-    try:
-        for i, b in enumerate(beats):
-            need = round(b["t1"] * FPS) - round(b["t0"] * FPS); src = [_frames(scene, b["start"], b["end"] - b["start"], size, scene_crop)]
-            if face: src.append(_frames(face, b["start"] + offset, b["end"] - b["start"], low, face_crop))
-            cur = [next(s, None) for s in src]; pos = 0
-            if any(c is None for c in cur): raise ValueError(f"beat {i + 1}: no picture at {b['start']:.1f} s. Check the times and the offset.")
-            for k in range(need):
-                want = int(k / FPS * b["speed"] * 60)
-                while pos < want:
-                    new = [next(s, None) for s in src]; pos += 1
-                    cur = [n if n is not None else c for n, c in zip(new, cur)]
-                z = ramp(b, k / FPS); at = b["at"] or [.5, .45]
-                parts = [_zoomed(c, z if (len(cur) == 1 or (j == 1) == (b["look"] == "face")) else 1, at) for j, c in enumerate(cur)]
-                enc.stdin.write(np.ascontiguousarray(np.vstack(parts) if face else parts[0]).tobytes())
-            for s in src: s.close()
-            total += need; log(f"beat {i + 1}/{len(beats)}")
-    finally:
-        enc.stdin.close(); code = enc.wait()
-    if code: raise RuntimeError("could not write the cut")
-    a, d = (face, offset) if audio == "face" and face else (scene, 0.0); args, ch = [], []
-    for i, b in enumerate(beats):
-        n = b["t1"] - b["t0"]; args += ["-ss", f"{b['start'] + d:.3f}", "-t", f"{b['end'] - b['start']:.3f}", "-i", str(a)]
-        ch.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,{_tempo(b['speed'])},apad,atrim=0:{n:.4f},asetpts=PTS-STARTPTS,"
-                  f"afade=t=in:d=0.01,afade=t=out:st={max(0, n - .01):.4f}:d=0.01[a{i}]")
-    n = len(beats)
-    subprocess.run([env.ffmpeg(), "-v", "error", "-y", *args, "-i", str(tmp), "-filter_complex",
-                    ";".join(ch) + ";" + "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[o]", "-map", f"{n}:v", "-map", "[o]",
-                    "-t", f"{total / FPS:.4f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", str(out)], check=True)
-    tmp.unlink(); return total / FPS
 
 
 def music(song, cues, length, out):

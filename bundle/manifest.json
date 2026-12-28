@@ -29,8 +29,12 @@
       "description": "Find loud, laugh-like and suddenly quiet moments in long footage, with pictures"
     },
     {
+      "name": "review_reaction",
+      "description": "Look at a reaction cut shot by shot and fix weak moments before showing it"
+    },
+    {
       "name": "cut_reaction",
-      "description": "Cut reaction footage from reasoned decisions: zooms, slow motion, fail sounds and song timing"
+      "description": "Direct reaction footage from its story: camera changes, close-ups, timing, sounds and song"
     },
     {
       "name": "setup_cuttoedit",

@@ -1,162 +1,272 @@
-"""MCP tools for reaction footage: find the moments, then cut from reasoned decisions."""
+"""MCP tools for reaction footage: find the story, direct it, then review the cut before anyone sees it."""
 import json
 import time
 import uuid
 
 import cv2
+import numpy as np
 
-from cuttoedit import director, env
+from cuttoedit import env
+from cuttoedit.engine import direct as dr
 from cuttoedit.engine import reactions as rx
 
-
-def frame(path, t):
-    cap = cv2.VideoCapture(str(path))
-    try:
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
-        ok, im = cap.read()
-        return im if ok else None
-    finally:
-        cap.release()
+STORY = dict(want="what they are trying to do", obstacle="what keeps going wrong",
+             turn="the moment it changes", payoff="what the viewer waits for")
+QUESTIONS = dict(
+    hook="Watching only the first 3 seconds, would a stranger stay, and what do they now want to know?",
+    clear="Can someone who has never seen this say who wants what, and why it went wrong?",
+    drag="Which shot is the least interesting? Would the video be better without it?",
+    faces="At every hit, is the face on screen the one that makes it funnier? Who should it have been?",
+    timing="Does each sound, zoom and text land on the hit, not before it? Is there a beat of quiet before the biggest one?",
+    repeat="Does any trick, sound or framing repeat without getting bigger or shorter?",
+    ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain?")
+ACTIONS = {"cut_beat", "trim", "change_who", "change_hit", "change_move", "change_sound", "change_text", "change_music", "reorder", "other"}
 
 
 def examples():
     return json.loads((env.PKG / "reaction_examples.json").read_text(encoding="utf-8"))
 
 
-def find(server, video, start, end, limit):
+def frame(path, t):
+    cap = cv2.VideoCapture(str(path))
+    try:
+        cap.set(cv2.CAP_PROP_POS_MSEC, max(0, t) * 1000)
+        ok, im = cap.read()
+        return im if ok else None
+    finally:
+        cap.release()
+
+
+def sheet(server, frames, cols, width):
+    """Contact sheet that keeps the footage's own shape."""
+    tiles = []
+    for im, label in frames:
+        im = cv2.resize(im, (width, round(width * im.shape[0] / im.shape[1])), interpolation=cv2.INTER_AREA)
+        im = cv2.copyMakeBorder(im, 24, 0, 0, 4, cv2.BORDER_CONSTANT)
+        cv2.putText(im, label, (4, 17), cv2.FONT_HERSHEY_SIMPLEX, .42, (235, 235, 235), 1, cv2.LINE_AA)
+        tiles.append(im)
+    while len(tiles) % cols:
+        tiles.append(np.zeros_like(tiles[0]))
+    grid = np.vstack([np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)])
+    return server.Image(data=cv2.imencode(".jpg", grid, [cv2.IMWRITE_JPEG_QUALITY, 86])[1].tobytes(), format="jpeg")
+
+
+def find(server, video, start, end, limit, face_video, offset):
     path = server._resolve_file(video, server.VIDEO_EXT, "video")
+    face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
     total = env.duration(path)
     if not 0 <= start < total or (end is not None and end <= start):
         raise ValueError("Choose a start and end inside the video")
+    conf = None
+    if face and offset is None:
+        offset, conf = dr.sync(path, face)
+        if conf < 1.3:
+            raise ValueError("The two videos could not be lined up by sound. Ask when both recordings started, or for a clap, and pass offset.")
+    if face:                                                  # only where both cameras were running
+        start = max(start, -offset)
+        end = min(end or total, total, env.duration(face) - offset)
+        if end - start < 5:
+            raise ValueError("These two videos do not overlap")
     rows = rx.listen(path, start, end, max(1, min(int(limit), 40)))
-    shots = [(im, f"{int(r['t'] // 60)}:{r['t'] % 60:04.1f}") for r in rows
-             if (im := frame(path, min(total - .1, r["t"] + .4))) is not None]
-    tiles = []
-    for im, label in shots:                       # keep wide footage readable inside the 9:16 tiles
-        h, w = im.shape[:2]
-        side = max(0, (round(w * 16 / 9) - h) // 2)
-        tiles.append((cv2.copyMakeBorder(im, side, side, 0, 0, cv2.BORDER_CONSTANT) if side else im, label))
-    info = dict(video=str(path), duration=round(total, 1), moments=rows, examples=examples(), next=(
-        "These are clues, not verdicts. Look at the pictures, ask the user what they remember as funny and the exact words, "
-        "choose one situation, then call cut_reaction with one decision per beat. Read 'Reaction editing' in get_playbook."))
+    shots = []
+    for r in rows:
+        label = f"{int(r['t'] // 60)}:{r['t'] % 60:04.1f}"
+        a = frame(path, r["t"] + .4)
+        b = frame(face, r["t"] + .4 + offset) if face else None
+        if a is None:
+            continue
+        if b is not None:                                     # game above, players below, as the edit will show them
+            k = a.shape[1] / b.shape[1]
+            b = cv2.resize(b, (a.shape[1], round(b.shape[0] * k)))
+            top = max(0, (b.shape[0] - a.shape[1]) // 2)
+            a = np.vstack([a, b[top:top + a.shape[1]]])
+        shots.append((a, label))
+    info = dict(video=str(path), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows,
+                examples=examples(), next=(
+        "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
+        "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "
+        "narrow start and end to see what led to a moment and what came right after. 3) The user may know nothing about editing: do not ask them "
+        "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Then call cut_reaction."))
     out = [json.dumps(info, ensure_ascii=False)]
-    if tiles:
-        out.append(director.sheet(server, tiles, 6, 180))
+    if shots:
+        out.append(sheet(server, shots, 6, 200))
     return out
 
 
-def pane(im, size, crop):
-    """The picture exactly as the cut shows it: cropped, then filled into its part of the screen."""
-    if crop:
-        w, h, x, y = map(int, crop.split(":"))
-        im = im[y:y + h, x:x + w]
-    k = max(size[0] / im.shape[1], size[1] / im.shape[0])
-    im = cv2.resize(im, None, fx=k, fy=k)
-    y, x = (im.shape[0] - size[1]) // 2, (im.shape[1] - size[0]) // 2
-    return im[y:y + size[1], x:x + size[0]]
+def story_check(story):
+    if not isinstance(story, dict):
+        raise ValueError("Give the story first: " + "; ".join(f"{k} = {v}" for k, v in STORY.items()))
+    return [f"story.{k} is missing: {v}" for k, v in STORY.items() if len(str(story.get(k, "")).strip()) < 8]
 
 
-def nearest(faces, at):
-    """The face closest to where the editor pointed; without a pointer, the largest. Nothing near: keep the pointer."""
-    if not faces:
-        return at
-    if at is None:
-        return list(max(faces, key=lambda f: f[2])[:2])
-    x, y, _ = min(faces, key=lambda f: (f[0] - at[0]) ** 2 + (f[1] - at[1]) ** 2)
-    return [x, y] if abs(x - at[0]) < .25 else at
+def pixels(crop, path):
+    if not crop:
+        return None
+    w, h, x, y = map(int, crop.split(":"))
+    cap = cv2.VideoCapture(str(path))
+    W, H = cap.get(3), cap.get(4)
+    cap.release()
+    if x + w > W or y + h > H or not w or not h:
+        raise ValueError(f"crop {crop} is outside the {W:.0f}x{H:.0f} picture")
+    return [x / W, y / H, w / W, h / H]
 
 
-def aim(beats, scene, face, offset, crop):
-    """Lock face zooms onto a real face at the hit, so nobody loses the top of their head."""
-    todo = [b for b in beats if b["look"] == "face" and b["move"] != "none"]
-    if not todo or not env.FACE_MODEL.is_file():
-        return
-    from cuttoedit.engine import composition
-    model = composition.detector()
-    size = (rx.W, rx.H - rx.TOP) if face else (rx.W, rx.H)
-    for b in todo:
-        im = frame(face or scene, b["hit"] + (offset if face else 0) + .2)
-        if im is None:
-            continue
-        im = pane(im, size, crop)
-        h, w = im.shape[:2]
-        small = cv2.resize(im, None, fx=.5, fy=.5)
-        model.setInputSize(small.shape[1::-1])
-        found = model.detect(small)[1]
-        faces = [((f[0] + f[2] / 2) * 2 / w, (f[1] + f[3] / 2) * 2 / h, f[2] * 2 / w) for f in map(lambda r: r.astype(float), found if found is not None else [])]
-        b["at"] = nearest(faces, b["at"])
-
-
-def build(server, video, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, dry_run):
+def build(server, video, story, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, pace, cold_open, dry_run):
+    problems = story_check(story)
     scene = server._resolve_file(video, server.VIDEO_EXT, "video")
     face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
-    clean, problems, notes = rx.check(beats, env.duration(scene))
+    clean, more, notes = rx.check(beats, env.duration(scene))
+    problems += more
     if problems:
         return json.dumps(dict(status="decide_again", problems=problems, notes=notes), ensure_ascii=False)
-    sfx = {p.stem for p in server.env.SFX.glob("*.wav")}
-    sounds = rx.pick_sounds(clean, sfx)
-    cues = None
+    mid = sorted(b["start"] for b in clean)[len(clean) // 2]
+    if face and offset is None:
+        offset, conf = dr.sync(scene, face, mid)
+        if conf < 1.3:
+            raise ValueError("The two videos could not be lined up by sound. Pass offset.")
+    offset = offset or 0
+    lo, hi = min(b["start"] for b in clean), max(b["end"] for b in clean)
+    level, _ = rx.features(face if audio == "face" and face else scene, lo + (offset if audio == "face" and face else 0), hi + .2 + (offset if audio == "face" and face else 0))
+    persons, ratio = [], 9 / 16
+    cam = face or scene
+    if env.FACE_MODEL.is_file():
+        from cuttoedit.engine import composition
+        persons, ratio = dr.people(cam, [(b["start"] + (offset if face else 0), b["end"] + (offset if face else 0)) for b in clean], composition.detector())
+        if face:
+            persons = [{t - offset: v for t, v in p.items()} for p in persons]
+    if not persons:
+        notes.append("No faces were found, so there are no close-ups. Use footage where the players' faces are visible.")
+    ss = dr.shots(clean, level, lo, persons, ratio, bool(face), pace, pixels(face_crop, cam), cold_open)
+    total = dr.lay(clean, ss)
+    cues, track = None, None
     if song:
+        from cuttoedit.engine import beatmap
         track = server._resolve_file(song, {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}, "song")
+        m = beatmap.analyse(track)
         if song_hit is None:
-            from cuttoedit.engine import beatmap
-            m = beatmap.analyse(track)
-            song_hit = m.get("drop")
-            if song_hit is None and m.get("accents"):
-                song_hit = m["accents"][0]
-            notes.append(f"Song moment measured at {song_hit} s. Pass song_hit for a chorus or lyric you prefer.")
+            song_hit = m.get("drop") if m.get("drop") is not None else (m.get("accents") or [None])[0]
+            notes.append(f"Song moment measured at {song_hit} s. Pass song_hit for a chorus or lyric that comments on the story.")
         cues = rx.song_cues(clean, song_hit, song_start)
-    table = [dict(beat=i + 1, at=round(b["t0"], 2), hit=round(b["h"], 2), job=b["job"], move=b["move"], why=b["why"])
-             for i, b in enumerate(clean)]
-    report = dict(length_s=round(clean[-1]["t1"], 2), notes=notes, decisions=table, sounds=sounds,
-                  song=[dict(at=round(a, 2), until=round(z, 2), song_second=round(s, 2)) for a, z, s in cues or []])
+        if cues and ss[0].get("teaser"):                      # the song starts with the story, after the cold open
+            cues = [(max(a, clean[0]["t0"]), z, s) for a, z, s in cues]
+        dr.on_beat(ss, cues, m["beats"])
+        for b, i in ((b, i) for i, b in enumerate(clean)):    # picture changes moved a little; hits did not
+            mine = [s for s in ss if s["beat"] == i and not s.get("teaser")]
+            b["t0"], b["t1"] = mine[0]["t0"], mine[-1]["t1"]
+    teaser = sum(s["t1"] - s["t0"] for s in ss if s.get("teaser"))
+    have = {p.stem for p in server.env.SFX.glob("*.wav")}
+    plan = rx.plan(clean, have, None, bool(face), teaser)
+    rhythm = dr.measure(ss, plan["sfx"], [o["t0"] + .3 for o in plan["overlays"]])
+    if pace == "fast" and rhythm["cuts_per_10s"] < 3.5:
+        notes.append("This will feel slow. Choose shorter stretches with more happening, or more tries.")
+    report = dict(length_s=round(total, 2), rhythm=rhythm, notes=notes, sounds=[(s["t"], s["type"]) for s in plan["sfx"]],
+                  song=[dict(at=round(a, 2), until=round(z, 2), song_second=round(s, 2)) for a, z, s in cues or []],
+                  shots=[f"{s['t0']:.1f}-{s['t1']:.1f} beat {s['beat'] + 1} {'cold open ' if s.get('teaser') else ''}{s['view']}"
+                         + ("" if s["who"] is None or not s["view"].endswith("close") else f" {['left', 'right'][min(1, s['who'])] if len(persons) > 1 else ''}") for s in ss])
     if dry_run:
         return json.dumps(dict(status="checked", **report), ensure_ascii=False)
-    aim(clean, scene, face, offset, face_crop if face else scene_crop)
     pid = uuid.uuid4().hex[:8]
     d = env.PROJECTS / pid
     d.mkdir(parents=True)
-    length = rx.cut(clean, scene, d / "cut.mp4", face, offset, scene_crop, face_crop, audio)
-    track_file = None
+    dr.cut(ss, scene, d / "cut.mp4", face, offset, pixels(scene_crop, scene), audio)
     if cues:
-        track_file = d / "reaction_music.wav"
-        rx.music(track, cues, length, track_file)
+        rx.music(track, cues, total, d / "reaction_music.wav")
+        plan.update(music_file=str(d / "reaction_music.wav"), music_vol=1.0)
     (d / "words.json").write_text("[]")
     (d / "meta.json").write_text(json.dumps(dict(source=str(scene), clips=[str(scene)] + ([str(face)] if face else []),
-                                                 duration=round(length, 2), width=rx.W, height=rx.H, removed_pause_s=0, words=0)))
-    (d / "decisions.json").write_text(json.dumps(clean, ensure_ascii=False, indent=1))
+                                                 duration=round(total, 2), width=rx.W, height=rx.H, removed_pause_s=0, words=0)))
+    (d / "reaction.json").write_text(json.dumps(dict(story=story, beats=clean, shots=ss, rhythm=rhythm, notes=notes), ensure_ascii=False, default=float))
     (d / "choices.json").write_text(json.dumps(dict(style="reaction", font="template", colors=[], media="none", extras="none",
-                                                    music="own song" if cues else "none", plan_at=time.time())))
-    server._plan_arg(d, rx.plan(clean, sfx, track_file, bool(face)), "reaction decisions")
-    return json.dumps(dict(status="ready", project_id=pid, **report, next=(
-        "Call storyboard(project_id) and show it with one line per beat. Collect all feedback before changing anything. "
-        "For new cuts or times call cut_reaction again; for text or sound use edit_plan. Render only after their OK.")), ensure_ascii=False)
+                                                    music="own song" if cues else "none", plan_at=time.time(), reaction_review="open")))
+    server._plan_arg(d, plan, "reaction decisions")
+    return json.dumps(dict(status="cut", project_id=pid, **report, next=(
+        "Do not show this yet. Call review_reaction(project_id), look at every frame as a viewer who does not know these people, and be hard on it.")), ensure_ascii=False)
+
+
+def review(server, pid, findings):
+    d, meta = server._project(pid)
+    f = d / "reaction.json"
+    if not f.exists():
+        raise ValueError("This project was not made with cut_reaction")
+    J = json.loads(f.read_text())
+    if findings is None:
+        plan, _ = server._plan_arg(d, None)
+        p, _ = server._prepare_plan(plan, [], d)
+        pp = d / "plan_review.json"
+        pp.write_text(json.dumps(p))
+        times = []
+        for s in J["shots"]:                                  # one frame per shot, on its strongest moment
+            b = J["beats"][s["beat"]]
+            t = b["h"] + .45 if not s.get("teaser") and s["t0"] <= b["h"] + .45 < s["t1"] else (s["t0"] + s["t1"]) / 2
+            times.append(round(min(t, meta["duration"] - .05), 2))
+        out = d / "review"
+        server.shutil.rmtree(out, ignore_errors=True)
+        pick = times if len(times) <= 40 else [times[i] for i in np.linspace(0, len(times) - 1, 40).astype(int)]
+        server._run("compose", d / "cut.mp4", pp, out, env_extra={"CUTTOEDIT_STILLS": ",".join(map(str, pick))})
+        ims = [(im, f"{t:.1f}s") for q, t in zip(sorted(out.glob("still_*.png")), sorted(pick)) if (im := cv2.imread(str(q))) is not None]
+        info = dict(story=J["story"], rhythm=J["rhythm"], notes=J["notes"],
+                    beats=[dict(beat=i + 1, at=f"{b['t0']:.1f}-{b['t1']:.1f}", hit=round(b["h"], 1), job=b["job"], tension=b["tension"], why=b["why"]) for i, b in enumerate(J["beats"])],
+                    questions=QUESTIONS, next=(
+            "Answer every question honestly from the pictures. Then either fix the beats and call cut_reaction again, or call "
+            "review_reaction(project_id, findings=[{question, answer, beat, action}]) with one row per question. action is 'keep' or one of: "
+            + ", ".join(sorted(ACTIONS)) + ". Most first cuts need one or two fixes. Only a cut where everything is 'keep' can be shown and rendered."))
+        return [json.dumps(info, ensure_ascii=False), sheet(server, ims, 8, 170)]
+    if not isinstance(findings, list) or any(not isinstance(x, dict) for x in findings):
+        raise ValueError("findings must be a list of rows")
+    seen = {x.get("question") for x in findings}
+    missing = [q for q in QUESTIONS if q not in seen or any(x.get("question") == q and len(str(x.get("answer", "")).strip()) < 12 for x in findings)]
+    if missing:
+        return [json.dumps(dict(status="answer_first", missing={q: QUESTIONS[q] for q in missing}))]
+    bad = [x for x in findings if x.get("action") not in ACTIONS | {"keep"}]
+    if bad:
+        raise ValueError("action must be keep or one of " + ", ".join(sorted(ACTIONS)))
+    fixes = [x for x in findings if x["action"] != "keep"]
+    J["review"] = findings
+    f.write_text(json.dumps(J, ensure_ascii=False))
+    c = json.loads((d / "choices.json").read_text())
+    c["reaction_review"] = "open" if fixes else "passed"
+    (d / "choices.json").write_text(json.dumps(c))
+    if fixes:
+        return [json.dumps(dict(status="fix_and_recut", fixes=fixes, next="Change those beats, call cut_reaction again, then review the new cut."), ensure_ascii=False)]
+    return [json.dumps(dict(status="passed", next="Call storyboard(project_id), show it in plain words, and render after their OK."))]
 
 
 def register(server):
     @server.mcp.tool()
-    def find_reactions(video: str, start: float = 0, end: float | None = None, limit: int = 24):
-        """Listen to raw gaming, couple, friends or vlog footage (hours are fine) and return loud, laugh-like and suddenly
-        quiet moments with a picture of each, plus example editing decisions. Clues only: you judge what is funny.
-        May return a pending task_id: then call check_task."""
-        return server._bounded("listening for reactions", find, server, video, start, end, limit)
+    def find_reactions(video: str, start: float = 0, end: float | None = None, limit: int = 24, face_video: str | None = None,
+                       offset: float | None = None):
+        """Start here for raw gaming, couple, friends or vlog footage (hours are fine). Returns loud, laugh-like and suddenly quiet
+        moments with pictures, plus finished Reels taken apart shot by shot. face_video = a second camera on the players; the two are
+        lined up by their sound. Call again on a narrow start and end to study what led to a moment. May return a pending task_id."""
+        return server._bounded("listening for reactions", find, server, video, start, end, limit, face_video, offset)
 
     @server.mcp.tool()
-    def cut_reaction(video: str, beats: list[dict], song: str | None = None, song_hit: float | None = None,
-                     song_start: float = 0, face_video: str | None = None, offset: float = 0,
-                     scene_crop: str | None = None, face_crop: str | None = None, audio: str = "scene", dry_run: bool = False):
-        """Cut reaction footage from your decisions and create a project ready for storyboard.
-        One beat: {"start": 61.2, "end": 65.0, "hit": 63.4, "job": "fail", "happens": "she misses the last jump",
-        "move": "none", "why": "she was sure of it", "look": "face", "at": [0.7, 0.4], "text": "*NOOO*"}.
-        Times are seconds in video. job: hook, setup, try, fail, reaction, payoff, breather. move: none, crash_zoom, push_in,
-        slow_motion, wasted. Optional: speed 0.25-2, zoom 1-2.8, sound (a name or "none"), music auto/on/off, color red/blue/green.
-        at = where the zoom aims, 0 to 1 inside that picture; with look=face it locks onto the nearest face. The song stops on every fail and its song_hit second lands on the
-        payoff. face_video goes below the scene; offset = seconds it started before the scene video. Crops are "w:h:x:y".
-        audio: scene or face. dry_run checks the decisions without cutting. May return a pending task_id."""
-        if audio not in ("scene", "face"):
-            raise ValueError("audio must be scene or face")
+    def cut_reaction(video: str, story: dict, beats: list[dict], song: str | None = None, song_hit: float | None = None,
+                     song_start: float = 0, face_video: str | None = None, offset: float | None = None,
+                     scene_crop: str | None = None, face_crop: str | None = None, audio: str = "scene", pace: str = "fast",
+                     cold_open: bool = True, dry_run: bool = False):
+        """Direct and cut a reaction video. You decide the story; the camera changes, close-ups, dead-time cuts, cold open, sounds and
+        song timing follow from it.
+        story: {"want", "obstacle", "turn", "payoff"}, one plain sentence each.
+        beats, in story order: {"start": 61.2, "end": 65.0, "hit": 63.4, "job": "fail", "tension": 7, "who": "left",
+        "happens": "she misses the last jump", "why": "she was sure of it", "text": "*NOOO*"}. Times are seconds in video; hit is the exact
+        moment it lands. job: hook, setup, try, fail, reaction, payoff, breather. tension 0-10 sets how fast the shots change and must peak
+        at the payoff. who: left, right or both = the face that makes this moment; leave out to follow whoever is livelier.
+        move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
+        hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
+        meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed).
+        song_hit = second of the song that must land on the payoff. pace: fast or calm. Crops are "w:h:x:y" in pixels.
+        Then call review_reaction. May return a pending task_id."""
+        if audio not in ("scene", "face") or pace not in dr.PACE:
+            raise ValueError("audio must be scene or face; pace must be fast or calm")
         for crop in (scene_crop, face_crop):
-            if crop and not all(p.isdigit() for p in crop.split(":")) or crop and crop.count(":") != 3:
+            if crop and (crop.count(":") != 3 or not all(p.isdigit() for p in crop.split(":"))):
                 raise ValueError('Crops look like "940:888:110:882"')
-        return server._bounded("cutting reactions", build, server, video, beats, song, song_hit, song_start, face_video,
-                               offset, scene_crop, face_crop, audio, dry_run)
+        return server._bounded("directing the cut", build, server, video, story, beats, song, song_hit, song_start, face_video,
+                               offset, scene_crop, face_crop, audio, pace, cold_open, dry_run)
+
+    @server.mcp.tool()
+    def review_reaction(project_id: str, findings: list[dict] | None = None):
+        """Watch your own cut before the user does. Without findings: one finished frame per shot, the rhythm, and the questions an editor
+        asks. With findings: your honest answers; anything that is not 'keep' sends the cut back. Required before rendering."""
+        return server._bounded("reviewing the cut", review, server, project_id, findings)

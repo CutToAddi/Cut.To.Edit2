@@ -237,11 +237,11 @@ Windows have them), and free look-alikes otherwise. You can name any font instal
 
 ## Reaction editing
 
-For gaming, couples, friends, fails and funny vlogs. Give Cut To Edit raw footage, even hours of it, and say
-*"find the funny moments and make a reaction Reel"*. It listens for loud, laugh-like and suddenly quiet moments, shows you
-the pictures, and asks what you remember. Every zoom, slow motion, sound and song cue needs a reason before it is cut.
-The song stops on each fail and its biggest moment lands on the win. A separate face video can sit below the gameplay.
-You see a storyboard of every decision before rendering.
+For gaming, couples, friends, fails and funny vlogs. Give Cut To Edit the raw footage, even hours of it, and say
+*"make a funny Reel from this"*. You do not need to know anything about editing. It looks for the story between the people,
+decides whose face matters at each moment, cuts faster as the tension grows, stops the song on a fail and lands it on the win.
+A separate face video can sit below the gameplay; the two are lined up by their sound. It then reviews its own cut and fixes
+weak moments before showing you a storyboard. Telling it what made you laugh still helps.
 
 ## Community styles
 

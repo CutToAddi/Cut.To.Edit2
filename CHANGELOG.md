@@ -2,10 +2,12 @@
 
 ## Unreleased: Reaction editing
 
-- `find_reactions` listens to long gaming, couple or vlog footage and shows loud, laugh-like and suddenly quiet moments.
-- `cut_reaction` asks for a reason behind every edit, then cuts zooms, slow motion, fail sounds, text and the song.
-- The song stops on each fail and its biggest moment lands on the payoff.
-- New Reaction & Gaming style, with 19 example decisions from finished Reels.
+- Give raw gaming, couple or vlog footage and get a directed Reel. No editing knowledge or feedback needed.
+- `find_reactions` finds the moments and lines up a second camera by sound.
+- `cut_reaction` starts from a story and its tension, then works out camera changes, close-ups, dead-time cuts, a cold open, sounds and
+  where the song stops and lands.
+- `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
+- New Reaction & Gaming style, taught by three finished Reels taken apart and 19 single decisions.
 
 ## 2.9.1 (2026-12-21): Google Antigravity support
 

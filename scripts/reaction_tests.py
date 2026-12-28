@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from cuttoedit import env, reaction_edit
+from cuttoedit.engine import direct as dr
 from cuttoedit.engine import reactions as rx
 
 
@@ -47,17 +48,58 @@ class ReactionTests(unittest.TestCase):
         s = [x["type"] for x in rx.pick_sounds(beats, {"boing", "scratch", "boom", "ding"})]
         self.assertEqual(s, ["boing", "boom", "scratch", "ding"])
 
-    def test_zoom_locks_to_nearest_face(self):
-        faces = [(.3, .2, .1), (.7, .25, .2)]
-        self.assertEqual(reaction_edit.nearest(faces, [.28, .5]), [.3, .2])
-        self.assertEqual(reaction_edit.nearest(faces, None), [.7, .25])
-        self.assertEqual(reaction_edit.nearest([], [.5, .5]), [.5, .5])
+    def direct(self, beats, **k):
+        left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}
+        right = {t / 2: (.7, .4, .08, 5) for t in range(0, 40)}
+        ss = dr.shots(beats, np.random.default_rng(1).uniform(-40, -10, 420), 0, [left, right], 9 / 16, True, **k)
+        return ss, dr.lay(beats, ss)
+
+    def test_tension_makes_shots_shorter(self):
+        def median(t):
+            beats, _, _ = rx.check([beat(0, 10, "try", tension=t), beat(10, 14, "payoff", tension=10)], 20)
+            return np.median([s["t1"] - s["t0"] for s in self.direct(beats, opening=False)[0] if s["beat"] == 0])
+        self.assertLess(median(9), median(3))
+
+    def test_shots_stay_inside_beats_and_picture(self):
+        beats, _, _ = rx.check(BEATS, 20)
+        ss, total = self.direct(beats)
+        self.assertAlmostEqual(sum(s["t1"] - s["t0"] for s in ss), total)
+        for s in ss:
+            b = beats[s["beat"]]
+            self.assertTrue(b["start"] - .01 <= s["start"] < s["end"] <= b["end"] + .01)
+            for x, y, w, h in (s["r0"], s["r1"]):
+                self.assertTrue(x >= -1e-6 and y >= -1e-6 and x + w <= 1.0001 and y + h <= 1.0001)
+        self.assertTrue(all(b["t0"] - .01 <= b["h"] <= b["t1"] + .01 for b in beats))
+
+    def test_cold_open_never_shows_the_win(self):
+        beats, _, _ = rx.check(BEATS, 20)
+        opening = [s for s in self.direct(beats)[0] if s.get("teaser")]
+        self.assertTrue(opening)
+        self.assertTrue(all(beats[s["beat"]]["job"] != "payoff" for s in opening))
+
+    def test_named_face_and_shared_ending(self):
+        beats, _, _ = rx.check([beat(0, 4, "fail", who="left", hit=3), beat(4, 9, "reaction", who="right"), beat(9, 12, "payoff"),
+                                beat(12, 17, "reaction", who="both")], 20)
+        ss, _ = self.direct(beats, opening=False)
+        self.assertEqual({s["who"] for s in ss if s["beat"] == 1}, {1})
+        self.assertEqual({s["view"] for s in ss if s["beat"] == 3}, {"full_both"})
+
+    def test_works_without_faces(self):
+        beats, _, _ = rx.check(BEATS, 20)
+        ss = dr.shots(beats, np.zeros(420), 0, [], 16 / 9, False)
+        self.assertGreater(len(ss), len(BEATS))
+
+    def test_review_blocks_render_until_it_passes(self):
+        from cuttoedit import server
+        self.assertTrue(any("REVIEW" in x for x in server._todo(dict(reaction_review="open"))))
+        self.assertFalse(any("REVIEW" in x for x in server._todo(dict(reaction_review="passed"))))
+        self.assertEqual(len(reaction_edit.story_check({})), 4)
 
     def test_text_is_escaped(self):
         self.assertNotIn("<script", rx.overlay(0, 1, "<script>", "red")["html"])
 
     def test_examples_are_valid(self):
-        for e in reaction_edit.examples():
+        for e in reaction_edit.examples()["single_decisions"]:
             self.assertIn(e["job"], rx.JOBS)
             self.assertIn(e["move"], rx.MOVES)
 
@@ -68,13 +110,19 @@ class ReactionTests(unittest.TestCase):
                             "anoisesrc=d=20:a=0.02,volume='if(between(t,8,9),20,1)':eval=frame", "-shortest", str(src)], check=True)
             self.assertTrue(any(abs(m["t"] - 8.5) < 1 for m in rx.listen(src)))
             beats, _, _ = rx.check(BEATS, 20)
-            length = rx.cut(beats, src, out, face=src, offset=0)
-            self.assertAlmostEqual(length, 18, places=1)
-            self.assertAlmostEqual(env.duration(out), 18, delta=.1)
+            level, _ = rx.features(src)
+            ss = dr.shots(beats, level, 0, [], 16 / 9, True, opening=False)
+            length = dr.lay(beats, ss)
+            dr.cut(ss, src, out, face=src)
+            self.assertAlmostEqual(env.duration(out), length, delta=.1)
+            delayed = Path(tmp) / "late.mp4"
+            subprocess.run([env.ffmpeg(), "-v", "error", "-ss", "3", "-i", str(src), "-c:v", "libx264", str(delayed)], check=True)
+            self.assertAlmostEqual(dr.sync(src, delayed)[0], -3, delta=.06)
             wav = Path(tmp) / "m.wav"
             rx.music(src, rx.song_cues(beats, 8), length, wav)
             x = rx._pcm(wav, sr=48000)
-            self.assertLess(np.abs(x[int(4.1 * 48000):int(4.9 * 48000)]).max(), 1e-4)
+            quiet = x[int((beats[1]["h"] + .1) * 48000):int((beats[1]["t1"] - .1) * 48000)]
+            self.assertLess(np.abs(quiet).max(), 1e-4)
 
 
 if __name__ == "__main__":

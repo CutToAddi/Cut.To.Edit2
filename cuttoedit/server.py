@@ -45,7 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
-    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, then cut_reaction. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. Make the editing choices yourself: the user may not know editing. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -2384,6 +2384,7 @@ def _todo(c):
                                        "Put it in Downloads and tell me the name - or I make an original track, or none (add a sound in the app).' "
                                        "Their song -> cut_to_music (montage of clips) / fit_music (talking video) / song= (preset, remake) FIRST, "
                                        "then save_choices(music='own song'); otherwise save_choices(music='ours' or 'none')")
+    if c.get("reaction_review") == "open": todo.append("REVIEW YOUR CUT: review_reaction - look at every shot as a stranger, answer its questions, fix and cut again until it passes")
     if not c.get("storyboard_at"): todo.append("STORYBOARD: write the plan, call storyboard, walk through it and get their OK")
     if not c.get("font"): todo.append("FONTS: keep the style's font or upload their own .ttf/.otf (add_font)")
     if "colors" not in c: todo.append("BRAND COLOURS: keep the style's, hex codes, or from a logo (colors_from_image)")
