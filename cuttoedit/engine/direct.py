@@ -131,6 +131,15 @@ def lively(b, level, t0):
     return out + [(keep, e)]
 
 
+def goodbye(b, level, t0):
+    """End soon after the last voice. A held blank face lets the energy out."""
+    a, e = b["start"], b["end"]
+    if b["job"] not in ("reaction", "payoff") or b["hold"]: return e
+    x = level[int((a - t0) / .05):int((e - t0) / .05)]; loud = np.where(x > np.percentile(level, 70))[0]
+    last = a + (loud[-1] + 1) * .05 if len(loud) else a
+    return min(e, max(last + .4 * b["speed"], a + 1.5 * b["speed"], b["hit"] + 1.0 * b["speed"]))
+
+
 def points(a, z, n, level, t0):
     """n-1 cut points, each moved to where a voice or sound starts."""
     out = []
@@ -163,6 +172,7 @@ def shots(beats, level, t0, persons, ratio, stacked, pace="fast", crop=None, ope
         q = tighter(r, gain) if gain > 1 else r
         if ease == "crash" and persons: r, q = wide, close(ps[who], ratio, tg, tight)
         out.append(dict(beat=i, start=round(a, 3), end=round(z, 3), speed=b["speed"], view=view, who=who, r0=r, r1=q, ease=ease))
+    beats[-1]["end"] = goodbye(beats[-1], level, t0)
     for i, b in enumerate(beats):
         full = "full" if stacked else "split"; T = b["tension"]; L = max(.95, (2.5 - .15 * T)) * slow * b["speed"]
         if b["hold"]: L = 99
@@ -192,10 +202,9 @@ def shots(beats, level, t0, persons, ratio, stacked, pace="fast", crop=None, ope
                 add(i, c[k], c[k + 1], "split_close" if face else "split_both", who, "push", 1.0, 1.05)
             if tail:                                     # the game stopped mattering: go to people
                 who = pick(b, *tail) if persons else None
-                if b["move"] == "wasted": add(i, *tail, "split_close", who, "push", 1.0, 1.15)
-                elif tail[1] - tail[0] > 2.4 and len(persons) > 1:
+                if tail[1] - tail[0] > 2.4 and len(persons) > 1:
                     m = tail[0] + (tail[1] - tail[0]) * .5; add(i, tail[0], m, full + "_both", None, "push", 1, 1.12); add(i, m, tail[1], full + "_close", who, "push", 1, 1.12)
-                else: add(i, *tail, full + ("_both" if b["job"] == "payoff" else "_close"), who, "push", 1.0, 1.15)
+                else: add(i, *tail, full + ("_both" if b["job"] == "payoff" or b["move"] == "wasted" else "_close"), who, "push", 1.0, 1.15)
     for p, q in zip(out, out[1:]):                       # the same frame twice in a row would look like a mistake: step in
         if p["view"] == q["view"] and p["who"] == q["who"]: q["r0"], q["r1"] = tighter(q["r0"], 1.16), tighter(q["r1"], 1.16)
     if opening: out = cold_open(beats, out) + out
@@ -268,7 +277,32 @@ def _at(s, t):
     return [a + (b - a) * k for a, b in zip(s["r0"], s["r1"])]
 
 
-def cut(ss, scene, out, face=None, offset=0.0, scene_rect=None, audio="scene"):
+def balance(path, spans):
+    """Bring quiet voices up beat by beat, gently and never by more than 14 dB. Returns the gains used."""
+    x = rx._pcm(path, sr=48000, ch=2).copy(); g = np.ones(len(x) // 2400 + 2, np.float32); used = []
+    for a, z in spans:
+        y = x[int(a * 48000):int(z * 48000)]; n = len(y) // 2400
+        if n < 4: used.append(0.0); continue
+        r = np.sqrt((y[:n * 2400].reshape(n, -1) ** 2).mean(1)); db = 20 * np.log10(np.percentile(r, 85) + 1e-6)
+        k = float(np.clip(-17 - db, -6, 14)); used.append(round(k, 1)); g[int(a * 20):int(z * 20) + 1] = 10 ** (k / 20)
+    g = np.convolve(np.pad(g, 3, "edge"), np.ones(7) / 7, "valid"); x *= np.interp(np.arange(len(x)) / 2400, np.arange(len(g)), g)[:, None]
+    x = np.tanh(x * 1.0) if np.abs(x).max() > .98 else x; tmp = str(path) + ".voice.mp4"
+    p = subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-i", str(path), "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", "-", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                        "-c:a", "aac", "-b:a", "256k", tmp], input=x.astype("<f4").tobytes(), capture_output=True)
+    if p.returncode: raise RuntimeError("could not level the voices")
+    import os; os.replace(tmp, path); return used
+
+
+def best_mic(beats, scene, face, offset):
+    """People laugh away from the microphone. Where the main sound missed a reaction, use the other camera's sound (never both)."""
+    def db(path, a, n):
+        x = rx._pcm(path, max(0, a), n); k = len(x) // 1600
+        return 20 * np.log10(np.percentile(np.sqrt((x[:k * 1600].reshape(k, -1) ** 2).mean(1)), 85) + 1e-6) if k > 3 else -99
+    return {i for i, b in enumerate(beats) if b["job"] == "reaction" and (m := db(scene, b["start"], b["end"] - b["start"])) < -26
+            and db(face, b["start"] + offset, b["end"] - b["start"]) > m + 8}
+
+
+def cut(ss, scene, out, face=None, offset=0.0, scene_rect=None, audio="scene", other_mic=()):
     from pathlib import Path
     from concurrent.futures import ThreadPoolExecutor
     stacked = face is not None; tmp = Path(out).with_suffix(""); cap = cv2.VideoCapture(str(scene)); ratio = cap.get(3) / cap.get(4); cap.release()
@@ -293,11 +327,12 @@ def cut(ss, scene, out, face=None, offset=0.0, scene_rect=None, audio="scene"):
     with ThreadPoolExecutor(3) as ex: files = list(ex.map(one, range(len(ss))))
     runs = []                                             # sound: camera changes share one unbroken piece
     for s in ss:
-        if runs and abs(runs[-1][1] - s["start"]) < .002 and runs[-1][2] == s["speed"]: runs[-1][1] = s["end"]; runs[-1][3] = s["t1"]
-        else: runs.append([s["start"], s["end"], s["speed"], s["t1"], s["t0"]])
-    a, d = (face, offset) if audio == "face" and face else (scene, 0.0); args, ch = [], []
-    for i, (s, e, v, z, t) in enumerate(runs):
-        n = z - t; args += ["-ss", f"{max(0, s + d):.3f}", "-t", f"{e - s:.3f}", "-i", str(a)]
+        mic = (audio == "face") != (s["beat"] in other_mic)
+        if runs and abs(runs[-1][1] - s["start"]) < .002 and runs[-1][2] == s["speed"] and runs[-1][5] == mic: runs[-1][1] = s["end"]; runs[-1][3] = s["t1"]
+        else: runs.append([s["start"], s["end"], s["speed"], s["t1"], s["t0"], mic])
+    args, ch = [], []
+    for i, (s, e, v, z, t, mic) in enumerate(runs):
+        a, d = (face, offset) if mic and face else (scene, 0.0); n = z - t; args += ["-ss", f"{max(0, s + d):.3f}", "-t", f"{e - s:.3f}", "-i", str(a)]
         ch.append(f"[{i + 1}:a:0]aresample=48000,aformat=channel_layouts=stereo,{rx._tempo(v)},apad,atrim=0:{n:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st={max(0, n - .01):.4f}:d=0.01[a{i}]")
     lst = Path(f"{tmp}.txt"); lst.write_text("".join(f"file '{f.resolve().as_posix()}'\n" for f in files)); n = len(runs); total = ss[-1]["t1"]
     subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), *args, "-filter_complex", ";".join(ch) + ";" + "".join(f"[a{i}]" for i in range(n)) +

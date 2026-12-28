@@ -168,9 +168,16 @@ def build(server, video, story, beats, song, song_hit, song_start, face_video, o
     pid = uuid.uuid4().hex[:8]
     d = env.PROJECTS / pid
     d.mkdir(parents=True)
-    dr.cut(ss, scene, d / "cut.mp4", face, offset, pixels(scene_crop, scene), audio)
+    swap = dr.best_mic(clean, scene, face, offset) if face and audio == "scene" else set()
+    if swap:
+        notes.append(f"Beats {[i + 1 for i in sorted(swap)]} use the face camera's sound: the main microphone missed the reaction.")
+    dr.cut(ss, scene, d / "cut.mp4", face, offset, pixels(scene_crop, scene), audio, swap)
+    gains = dr.balance(d / "cut.mp4", [(b["t0"], b["t1"]) for b in clean])
+    quiet = [i + 1 for i, g in enumerate(gains) if g >= 14]
+    if quiet:
+        notes.append(f"Beats {quiet}: almost no voice was recorded there. If someone is laughing or talking, try audio='face', or let the picture carry it.")
     if cues:
-        rx.music(track, cues, total, d / "reaction_music.wav")
+        rx.music(track, cues, total, d / "reaction_music.wav", [(b["t0"], b["t1"]) for b in clean if b["hold"] or b["sound"] == "none"])
         plan.update(music_file=str(d / "reaction_music.wav"), music_vol=1.0)
     (d / "words.json").write_text("[]")
     (d / "meta.json").write_text(json.dumps(dict(source=str(scene), clips=[str(scene)] + ([str(face)] if face else []),

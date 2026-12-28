@@ -115,6 +115,9 @@ class ReactionTests(unittest.TestCase):
             length = dr.lay(beats, ss)
             dr.cut(ss, src, out, face=src)
             self.assertAlmostEqual(env.duration(out), length, delta=.1)
+            before = np.abs(rx._pcm(out, 1, 2)).mean()
+            self.assertGreater(dr.balance(out, [(0, length)])[0], 5)
+            self.assertGreater(np.abs(rx._pcm(out, 1, 2)).mean(), before * 1.5)
             delayed = Path(tmp) / "late.mp4"
             subprocess.run([env.ffmpeg(), "-v", "error", "-ss", "3", "-i", str(src), "-c:v", "libx264", str(delayed)], check=True)
             self.assertAlmostEqual(dr.sync(src, delayed)[0], -3, delta=.06)

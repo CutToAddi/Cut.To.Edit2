@@ -254,7 +254,7 @@ def _tempo(speed):
     return ",".join(out + [f"atempo={speed:.4f}"])
 
 
-def music(song, cues, length, out):
+def music(song, cues, length, out, dips=()):
     """One track with real silence between the pieces, at a level that stays under the voices."""
     import wave
     sr = 48000; x = _pcm(song, sr=sr, ch=2); m = np.zeros((int(length * sr), 2), np.float32)
@@ -265,5 +265,8 @@ def music(song, cues, length, out):
         if not len(p): continue
         p = p.copy(); f = min(len(p), int((.6 if z >= length - .05 else .03) * sr)); q = min(len(p), 1440)
         p[-f:] *= np.linspace(1, 0, f)[:, None]; p[:q] *= np.linspace(0, 1, q)[:, None]; m[i:i + len(p)] += p[:len(m) - i]
+    v = np.ones(int(length * 20) + 3, np.float32)            # step back where a real laugh or line is the joke
+    for a, z in dips: v[max(0, int(a * 20) - 2):int(z * 20) + 2] = .3
+    v = np.convolve(np.pad(v, 3, "edge"), np.ones(7) / 7, "valid"); m *= np.interp(np.arange(len(m)) / (sr / 20), np.arange(len(v)), v)[:, None]
     with wave.open(str(out), "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(m, -1, 1) * 32767).astype(np.int16).tobytes())
