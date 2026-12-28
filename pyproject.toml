@@ -28,5 +28,5 @@ cuttoedit = "cuttoedit.server:main"
 packages = ["cuttoedit", "cuttoedit.engine"]
 
 [tool.setuptools.package-data]
-cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json"]
+cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json", "reaction_examples.json"]
 "cuttoedit.engine" = ["templates/*.html", "templates/*.js", "templates/*.css", "templates/fonts/*.woff2", "templates/fonts/OFL.txt", "templates/*.cube"]

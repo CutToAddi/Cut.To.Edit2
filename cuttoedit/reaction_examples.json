@@ -1,0 +1,135 @@
+[
+ {
+  "happens": "Partner has one simple task and is about to manage it",
+  "job": "fail",
+  "move": "none",
+  "sound_and_music": "fail sound on the fall, song stops",
+  "why": "She was nearly there, so the drop hurts more. Nothing else is added."
+ },
+ {
+  "happens": "He waves left and right, tired of explaining",
+  "job": "reaction",
+  "move": "crash_zoom",
+  "sound_and_music": "one deep boom, no text",
+  "why": "His hand and face tell the joke. A caption would explain it twice."
+ },
+ {
+  "happens": "She laughs at his frustration",
+  "job": "reaction",
+  "move": "push_in",
+  "sound_and_music": "no sound",
+  "why": "The real laugh is the punchline. Leave it alone."
+ },
+ {
+  "happens": "Third fall, just after she celebrated",
+  "job": "fail",
+  "move": "wasted",
+  "sound_and_music": "GTA sound, black and white",
+  "why": "The biggest fail, so it gets the only WASTED."
+ },
+ {
+  "happens": "He shouts directions: left, left, right",
+  "job": "try",
+  "move": "none",
+  "sound_and_music": "the exact words, one more on each shout",
+  "why": "The rhythm of his voice is the edit. No extra sounds."
+ },
+ {
+  "happens": "After many tries they stop and stare at each other",
+  "job": "reaction",
+  "move": "slow_motion",
+  "sound_and_music": "sad violin, song off, speed 0.6",
+  "why": "The game does not matter here. The look does."
+ },
+ {
+  "happens": "She swears at him",
+  "job": "reaction",
+  "move": "slow_motion",
+  "sound_and_music": "voice removed and bleeped, speed 0.55",
+  "why": "The slowed face is funnier than the word."
+ },
+ {
+  "happens": "She finally crosses",
+  "job": "payoff",
+  "move": "none",
+  "sound_and_music": "song's biggest line lands on the crossing",
+  "why": "Every earlier cut in the song was building to this."
+ },
+ {
+  "happens": "Both players die at once",
+  "job": "fail",
+  "move": "none",
+  "sound_and_music": "low boom, a key lyric about losing",
+  "why": "The lyric says it, so no meme is needed."
+ },
+ {
+  "happens": "They glare at the screen after dying",
+  "job": "reaction",
+  "move": "crash_zoom",
+  "sound_and_music": "silence, then START OVER",
+  "why": "The pause makes the restart funny."
+ },
+ {
+  "happens": "Same mistake again after a restart",
+  "job": "fail",
+  "move": "none",
+  "sound_and_music": "a different and shorter fail sound",
+  "why": "A repeat is funnier when it gets quicker."
+ },
+ {
+  "happens": "A wrong word comes out while complaining",
+  "job": "reaction",
+  "move": "push_in",
+  "sound_and_music": "quack over one word",
+  "why": "A tiny sound inside a real sentence. The zoom keeps creeping."
+ },
+ {
+  "happens": "Two people run through danger one after the other",
+  "job": "try",
+  "move": "slow_motion",
+  "sound_and_music": "whoosh, tension, speed 0.4",
+  "why": "Slow motion on the run makes the viewer wait for the hit."
+ },
+ {
+  "happens": "Last hit of a long fight, one player left",
+  "job": "try",
+  "move": "none",
+  "sound_and_music": "quiet heartbeat, song off",
+  "why": "Take the music away before the biggest moment."
+ },
+ {
+  "happens": "The boss is beaten",
+  "job": "payoff",
+  "move": "none",
+  "sound_and_music": "low boom, chorus starts",
+  "why": "The chorus starts on the win, not before it."
+ },
+ {
+  "happens": "He explains a jump with great confidence, then misses it",
+  "job": "fail",
+  "move": "none",
+  "sound_and_music": "one fail sound",
+  "why": "The confidence is the setup. Keep the whole explanation."
+ },
+ {
+  "happens": "She stares at him after his failed lesson",
+  "job": "reaction",
+  "move": "push_in",
+  "sound_and_music": "laughing dog in the corner, away from faces",
+  "why": "Her look is the answer to his lesson."
+ },
+ {
+  "happens": "A trap kills him seven times",
+  "job": "fail",
+  "move": "none",
+  "sound_and_music": "only the lyric on each death",
+  "why": "One running joke. Extra memes would hide it."
+ },
+ {
+  "happens": "They win and he puts his arm up",
+  "job": "payoff",
+  "move": "slow_motion",
+  "sound_and_music": "song runs to its end, speed 0.6 to 0.75",
+  "why": "Finish on people, not on the game."
+ }
+]

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: Reaction editing
+
+- `find_reactions` listens to long gaming, couple or vlog footage and shows loud, laugh-like and suddenly quiet moments.
+- `cut_reaction` asks for a reason behind every edit, then cuts zooms, slow motion, fail sounds, text and the song.
+- The song stops on each fail and its biggest moment lands on the payoff.
+- New Reaction & Gaming style, with 19 example decisions from finished Reels.
+
 ## 2.9.1 (2026-12-21): Google Antigravity support
 
 [Connect Cut To Edit to Google Antigravity](https://cuttoedit.netlify.app/?app=antigravity#install), share your footage and a reference, then say **Make mine like this.**

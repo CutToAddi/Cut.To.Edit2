@@ -1,0 +1,92 @@
+{
+ "id": "reaction",
+ "label": "Reaction & Gaming",
+ "tagline": "Real reactions first: fast zooms on faces, slow motion on the look that matters, one different sound on each fail, and a song that stops dead on the fail and lands on the win.",
+ "best_for": [
+  "gaming with a face camera",
+  "couple and friends videos",
+  "fails and challenges",
+  "funny vlogs and reactions"
+ ],
+ "avoid_for": [
+  "serious talking videos",
+  "product ads",
+  "tutorials"
+ ],
+ "tags": [
+  "reaction",
+  "gaming",
+  "funny",
+  "memes",
+  "couple",
+  "fails",
+  "slow motion",
+  "crash zoom"
+ ],
+ "energy": 5,
+ "pace": {
+  "length_s": "25-50",
+  "shot_s": "whole tries of 3-6 s, faces 1.5-3 s",
+  "caption_words": "1-5 words, one box at a time"
+ },
+ "look": {
+  "grade": "clean",
+  "transition": "hard cuts"
+ },
+ "palette": {
+  "box": "#FFFFFF",
+  "text": "#0E0E10",
+  "drama": "#EB3C32",
+  "player_one": "#0078FF",
+  "player_two_and_wins": "#00A84A"
+ },
+ "fonts": {
+  "boxes": "Avenir Next Bold on Mac, Montserrat elsewhere"
+ },
+ "captions": {
+  "style": "white boxes from cut_reaction; no running captions"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "stickers": [],
+ "sound": {
+  "music": "the user's song, one per video",
+  "rule": "stops on every fail, returns on the next try, biggest moment on the payoff"
+ },
+ "signature_moves": [
+  {
+   "name": "Decide before editing",
+   "when": "every edit",
+   "how": "Call find_reactions, then cut_reaction with one decision per beat. Do not write this plan by hand."
+  }
+ ],
+ "never": [
+  "two songs in one video",
+  "the same fail sound twice",
+  "WASTED more than once",
+  "a caption that explains the joke",
+  "memes over a face"
+ ],
+ "defaults": {
+  "captions_over_cards": false,
+  "look": "clean",
+  "bg_dim": 0,
+  "bg_blur": 0,
+  "grain": 0,
+  "vignette": {
+   "shape": "none",
+   "strength": 0
+  },
+  "transition_style": "cut",
+  "snap_to_beat": false,
+  "music_vol": 1.0,
+  "fade_out": 0.4,
+  "theme": {
+   "ink": "#0E0E10",
+   "accent": "#EB3C32",
+   "highlight": "#00A84A"
+  }
+ }
+}

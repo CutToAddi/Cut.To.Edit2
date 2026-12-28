@@ -1,0 +1,301 @@
+"""Reaction editing: hear where something happens, check the editor's decisions, and cut them into a video.
+
+The AI decides (what happens, who to look at, one move, why). This file does the measuring and the cutting:
+crash zooms, push-ins, slow motion, a different sound on each fail, and a song that stops on every fail and lands its
+big moment on the payoff.
+"""
+import html, json, math, re, subprocess
+from pathlib import Path
+import cv2, numpy as np
+from cuttoedit import env
+
+SR, HOP = 16000, 800                     # features every 50 ms
+W, H, FPS, TOP = 1080, 1920, 30, 900     # TOP = height of the scene when a separate face video sits below it
+JOBS = ("hook", "setup", "try", "fail", "reaction", "payoff", "breather")
+MOVES = ("none", "crash_zoom", "push_in", "slow_motion", "wasted")
+SOUNDS = dict(
+    fail=["meme-fail", "meme-fart", "meme-faah-short", "meme-spongebob-fail", "meme-bone-crack", "boing", "scratch", "thud"],
+    crash_zoom=["meme-vine-boom", "boom"], wasted=["meme-gta-wasted-short", "boom"], payoff=["meme-ding", "ding"])
+COLORS = dict(red="#EB3C32", blue="#0078FF", green="#00A84A")
+
+
+# ------------------------------------------------------------------ hearing
+def _pcm(path, start=0, length=None, sr=SR, ch=1):
+    cmd = [env.ffmpeg(), "-v", "error", "-ss", str(start), "-i", str(path)] + (["-t", str(length)] if length else [])
+    r = subprocess.run(cmd + ["-map", "0:a:0", "-ac", str(ch), "-ar", str(sr), "-f", "f32le", "-"], capture_output=True)
+    if r.returncode: raise ValueError(f"no readable sound in {Path(path).name}")
+    x = np.frombuffer(r.stdout, np.float32)
+    return x if ch == 1 else x.reshape(-1, ch)
+
+
+def features(path, start=0, end=None):
+    """Loudness of the voice band (dB) and how laugh-like its rhythm is, every 50 ms. Reads 10 minutes at a time."""
+    total = env.duration(path); end = min(total, end or total); level, laugh = [], []; t = start
+    win = np.hanning(1024).astype(np.float32); f = np.fft.rfftfreq(1024, 1 / SR); band = (f > 300) & (f < 4000)
+    while t < end - .1:
+        n = min(600, end - t); x = _pcm(path, t, n)
+        if len(x) < 2048: break
+        k = np.arange(0, len(x) - 1024, 160); fast = np.empty(len(k), np.float32)            # 10 ms steps
+        for a in range(0, len(k), 6000):
+            idx = k[a:a + 6000, None] + np.arange(1024)
+            fast[a:a + 6000] = np.sqrt((np.abs(np.fft.rfft(x[idx] * win, axis=1))[:, band] ** 2).mean(1))
+        m = len(fast) // 5; level.append(20 * np.log10(fast[:m * 5].reshape(m, 5).mean(1) + 1e-6))
+        # laughter = bursts 3.5-7 times a second for over a second
+        e = np.log(fast + 1e-4); w = 128; h = np.hanning(w); fr = np.fft.rfftfreq(w, .01); L = np.zeros(m, np.float32)
+        c = np.arange(m) * 5; ok = (c > w // 2) & (c + w // 2 < len(e)); ii = np.where(ok)[0]
+        for a in range(0, len(ii), 4000):
+            q = ii[a:a + 4000]; s = e[c[q][:, None] + np.arange(-w // 2, w // 2)]
+            s = s - s.mean(1, keepdims=True); P = np.abs(np.fft.rfft(s * h, axis=1)) ** 2
+            L[q] = P[:, (fr >= 3.5) & (fr <= 7)].sum(1) / (P[:, (fr > .7) & (fr < 25)].sum(1) + 1e-6) * np.minimum(1, s.std(1))
+        laugh.append(L); t += n
+    if not level: raise ValueError("this part of the video has no sound to listen to")
+    return np.concatenate(level), np.concatenate(laugh)
+
+
+def _median(x, n):
+    pts = np.arange(0, len(x), max(1, n // 10))
+    return np.interp(np.arange(len(x)), pts, [np.median(x[max(0, p - n // 2):p + n // 2 + 1]) for p in pts])
+
+
+def listen(path, start=0, end=None, limit=24):
+    """-> moments [{t, t0, t1, kind, score}] in time order. Clues for the editor, never a verdict on what is funny."""
+    level, laugh = features(path, start, end); n = len(level); base = _median(level, 1200); rise = level - base
+    spread = max(3.0, float(np.percentile(rise, 90))); smooth = lambda x, k: np.convolve(x, np.ones(k) / k, "same")
+    loud = smooth(rise, 6) / spread; lg = smooth(laugh, 12); lg = lg / max(1e-6, float(np.percentile(lg, 97)))
+    before = np.array([rise[max(0, i - 40):i + 1].max() for i in range(n)])
+    after = np.array([np.percentile(rise[i:i + 20], 80) for i in range(n)])
+    hush = np.maximum(0, before - after) / (3 * spread) * (before > spread)
+    tracks = dict(loud=np.maximum(0, loud), laugh_like=np.maximum(0, lg) * (rise > 0), sudden_quiet=hush)
+    found = []
+    for kind, s in tracks.items():
+        s = s.copy()
+        for _ in range(limit):
+            i = int(s.argmax()); v = float(s[i])
+            if v < .8: break
+            a = b = i
+            while a > 0 and s[a - 1] > v * .5: a -= 1
+            while b < n - 1 and s[b + 1] > v * .5: b += 1
+            found.append(dict(t=start + i * .05, t0=start + a * .05, t1=start + (b + 1) * .05, kind=kind, score=min(v, 3)))
+            s[max(0, a - 60):b + 60] = 0
+    found.sort(key=lambda m: -m["score"]); out = []
+    for m in found:                                            # several clues at one moment make it stronger
+        near = next((o for o in out if abs(o["t"] - m["t"]) < 4), None)
+        if near is None: out.append(dict(m, kinds=[m["kind"]]))
+        elif m["kind"] not in near["kinds"]: near["kinds"].append(m["kind"]); near["score"] += m["score"] * .5
+    out = sorted(sorted(out, key=lambda m: -m["score"])[:limit], key=lambda m: m["t"])
+    return [dict(t=round(m["t"], 2), from_=round(m["t0"], 2), to=round(m["t1"], 2), heard=m["kinds"], score=round(m["score"], 2)) for m in out]
+
+
+# ------------------------------------------------------------------ deciding
+def _num(v, name, lo, hi):
+    try: v = float(v)
+    except (TypeError, ValueError): raise ValueError(f"{name} must be a number")
+    if not math.isfinite(v) or not lo <= v <= hi: raise ValueError(f"{name} must be between {lo} and {hi}")
+    return v
+
+
+def check(beats, duration):
+    """-> (clean beats, problems, notes). Problems stop the edit; notes are questions for the editor."""
+    if not isinstance(beats, list) or not 2 <= len(beats) <= 60: raise ValueError("Give 2 to 60 beats")
+    out, bad, notes, clock = [], [], [], 0.0
+    for i, b in enumerate(beats, 1):
+        if not isinstance(b, dict): raise ValueError(f"beat {i} must be an object")
+        s, e = _num(b.get("start"), f"beat {i} start", 0, duration), _num(b.get("end"), f"beat {i} end", 0, duration)
+        if e - s < .3: raise ValueError(f"beat {i} is shorter than 0.3 s")
+        job, move = b.get("job"), b.get("move", "none")
+        if job not in JOBS: raise ValueError(f"beat {i}: job must be one of {', '.join(JOBS)}")
+        if move not in MOVES: raise ValueError(f"beat {i}: move must be one of {', '.join(MOVES)}")
+        for k in ("happens", "why"):
+            if len(str(b.get(k, "")).strip()) < 4: bad.append(f"beat {i}: say '{k}' in plain words. No reason means no edit.")
+        speed = _num(b.get("speed", .5 if move == "slow_motion" else 1), f"beat {i} speed", .25, 2)
+        hit = _num(b.get("hit", s), f"beat {i} hit", s, e)
+        zoom = _num(b.get("zoom", {"crash_zoom": 1.9, "push_in": 1.35, "slow_motion": 1.25}.get(move, 1)), f"beat {i} zoom", 1, 2.8)
+        at = b.get("at")
+        if at is not None:
+            if not isinstance(at, (list, tuple)) or len(at) != 2: raise ValueError(f"beat {i}: at must be [x, y] from 0 to 1")
+            at = [_num(v, f"beat {i} at", 0, 1) for v in at]
+        if b.get("look", "scene") not in ("scene", "face"): raise ValueError(f"beat {i}: look must be scene or face")
+        if b.get("music", "auto") not in ("auto", "on", "off"): raise ValueError(f"beat {i}: music must be auto, on or off")
+        d = (e - s) / speed
+        out.append(dict(start=s, end=e, hit=hit, job=job, move=move, speed=speed, zoom=zoom, at=at, look=b.get("look", "scene"),
+                        music=b.get("music", "auto"), sound=b.get("sound"), text=str(b.get("text") or "").strip()[:90],
+                        color=b.get("color", "red"), happens=str(b.get("happens", "")), why=str(b.get("why", "")),
+                        t0=clock, t1=clock + d, h=clock + (hit - s) / speed)); clock += d
+    jobs = [b["job"] for b in out]; n = len(out)
+    if "payoff" not in jobs: bad.append("There is no payoff. Find the win, the laugh or the last line this story ends on.")
+    if sum(b["move"] == "wasted" for b in out) > 1: bad.append("WASTED works once. Keep it for the best fail.")
+    if any(b["start"] < a["start"] - .01 for a, b in zip(out[1:], out[2:])): notes.append("Beats are out of order. Only the hook should jump ahead.")
+    for i, b in enumerate(out):
+        if b["job"] == "fail" and b["end"] - b["hit"] < .5 and not (i + 1 < n and jobs[i + 1] in ("reaction", "payoff")):
+            notes.append(f"Beat {i + 1}: the fail has no reaction. Show a face, or hold the shot longer.")
+        if b["job"] == "reaction" and b["look"] == "scene" and b["at"] is None and b["move"] != "none":
+            notes.append(f"Beat {i + 1}: a reaction needs a face. Set look='face' or at=[x, y].")
+    used = [b["sound"] for b in out if b["sound"] and b["sound"] != "none"]
+    for s in {s for s in used if used.count(s) > 1 and "bleep" not in s}: notes.append(f"'{s}' plays {used.count(s)} times. Use a different sound.")
+    if sum(b["move"] == "crash_zoom" for b in out) > max(2, n * .35): notes.append("Too many crash zooms. Keep the ones where the face changes.")
+    if sum(b["move"] != "none" for b in out) > max(2, n * .6): notes.append("Most beats have a move. Let more of them play untouched.")
+    if out[0]["t1"] > 4 and not out[0]["text"]: notes.append("The first beat is long and has no text. Can a stranger tell what the goal is?")
+    if not 12 <= clock <= 75: notes.append(f"The edit is {clock:.0f} s long. 25 to 50 s usually works.")
+    return out, bad, notes
+
+
+def runs(beats):
+    """When the song plays: it stops dead on a fail and comes back on the next beat."""
+    out = []
+    for b in beats:
+        if b["music"] == "off": continue
+        stop = b["music"] == "auto" and (b["job"] == "fail" or b["move"] == "wasted")
+        a, z = b["t0"], b["h"] if stop else b["t1"]
+        if z - a < .15: continue
+        if out and abs(out[-1][1] - a) < .02: out[-1][1] = z
+        else: out.append([a, z])
+    return out
+
+
+def song_cues(beats, song_hit, song_start=0.0):
+    """-> [(from, to, second of the song)]. The run with the payoff is placed so the song's big moment lands on it."""
+    pay = next((b["h"] for b in reversed(beats) if b["job"] == "payoff"), None); pos = song_start; out = []
+    for a, z in runs(beats):
+        if song_hit is not None and pay is not None and a <= pay <= z:
+            src = song_hit - (pay - a)
+            if src < 0: a, src = a - src, 0.0
+            out.append((a, z, src))
+        else: out.append((a, z, pos)); pos += z - a
+    return out
+
+
+def pick_sounds(beats, have):
+    used, out = [], []
+    for b in beats:
+        s = b["sound"]
+        if s == "none": continue
+        if s:
+            s = s if s in have else "meme-" + s
+            if s not in have: raise ValueError(f"no sound called '{b['sound']}'. Available: {', '.join(sorted(have))}")
+        else:
+            kind = b["move"] if b["move"] in SOUNDS else b["job"] if b["job"] in SOUNDS else None
+            pool = [x for x in SOUNDS.get(kind, []) if x in have]
+            if not pool: continue
+            s = min(pool, key=lambda x: (used.count(x), pool.index(x)))
+        used.append(s); out.append(dict(t=round(b["h"], 3), type=s, vol=.6 if s.startswith("meme-") else .35))
+    return out
+
+
+def box(text, color):
+    c = COLORS.get(color, COLORS["red"]); plain = text.replace("*", ""); size = 84 if len(plain) <= 14 else 48
+    size = min(size, int(740 / max(1, max(map(len, plain.split("\n")))) / .58)); rows = ""
+    for line in text.split("\n"):
+        parts = [p for p in re.split(r"(\*[^*]+\*)", line) if p]
+        rows += (f'<div style="background:#fff;border-radius:{size * .31:.0f}px;padding:{size * .2:.0f}px {size * .48:.0f}px;margin-top:-{size * .12:.0f}px;white-space:pre">' +
+                 "".join(f'<span style="color:{c if p[0] == p[-1] == "*" and len(p) > 2 else "#0E0E10"}">{html.escape(p.strip("*"))}</span>' for p in parts) + "</div>")
+    return rows, size
+
+
+def overlay(t0, t1, text, color, y=TOP):
+    """Overlays fade in softly; start early and switch on hard so the words land exactly on the hit."""
+    rows, size = box(text, color); p = .3
+    return dict(type="html", layer="front", t0=round(t0 - p, 3), t1=round(t1 + p, 3), html=(
+        f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .005:.3f} - var(--t))*1000,1))">'
+        f'<div style="position:absolute;left:130px;width:820px;top:{y}px;translate:0 -50%;display:flex;flex-direction:column;align-items:center;'
+        f"font:700 {size}px/1.17 'Avenir Next','Montserrat','Inter Tight',sans-serif\">{rows}</div></div>"))
+
+
+def plan(beats, have, music_file=None, stacked=False):
+    p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have), shake=[], fx=[], music_choice="none")
+    for i, b in enumerate(beats):
+        if b["job"] == "fail": p["shake"].append(dict(t=round(b["h"], 3), amp=16))
+        if b["move"] == "wasted":
+            p["fx"].append(dict(t0=round(b["h"], 3), t1=round(b["t1"], 3), type="bw"))
+            if not b["text"]: b = dict(b, text="*WASTED*")
+        if b["text"]:
+            a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" else b["t0"]
+            z = b["t1"] if b["t1"] - a > .8 or i + 1 == len(beats) or beats[i + 1]["text"] else min(beats[i + 1]["t1"], a + 1.2)
+            p["overlays"].append(overlay(a, z, b["text"], b["color"], TOP if stacked else 1400))
+    p["moments"] = [dict(t=round(min(b["h"] + .7, b["t1"] - .1), 2), label=f"{b['job']} / {b['move']}: {b['happens']}"[:90]) for b in beats]
+    if music_file: p.update(music_file=str(music_file), music_vol=1.0)
+    return p
+
+
+# ------------------------------------------------------------------ cutting
+def ramp(b, t):
+    """Zoom at t seconds into the finished beat. A crash zoom starts on the hit, is there in 0.2 s, then creeps."""
+    d = b["t1"] - b["t0"]; h = b["h"] - b["t0"]; z = b["zoom"] - 1
+    if b["move"] == "crash_zoom":
+        if t < h: return 1.0
+        k = min(1, (t - h) / .2); return 1 + z * (.9 * (1 - (1 - k) ** 3) + .1 * min(1, (t - h) / max(.3, d - h)))
+    if b["move"] in ("push_in", "slow_motion"): k = t / max(.1, d); return 1 + z * k * k * (3 - 2 * k)
+    return b["zoom"]
+
+
+def _frames(path, start, length, size, crop=None):
+    w, h = size; vf = (f"crop={crop}," if crop else "") + f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1,fps=60"
+    p = subprocess.Popen([env.ffmpeg(), "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length + .2:.3f}", "-i", str(path), "-an", "-vf", vf,
+                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
+    n = w * h * 3
+    try:
+        while len(buf := p.stdout.read(n)) == n: yield np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+    finally: p.kill(); p.wait(); p.stdout.close()
+
+
+def _zoomed(fr, z, at):
+    if z <= 1.001: return fr
+    h, w = fr.shape[:2]; cw, ch = w / z, h / z
+    x, y = min(max(at[0] * w - cw / 2, 0), w - cw), min(max(at[1] * h - ch / 2, 0), h - ch)
+    return cv2.warpAffine(fr, np.float32([[z, 0, -x * z], [0, z, -y * z]]), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def _tempo(speed):
+    out = []
+    while speed < .5: out.append("atempo=0.5"); speed /= .5
+    return ",".join(out + [f"atempo={speed:.4f}"])
+
+
+def cut(beats, scene, out, face=None, offset=0.0, scene_crop=None, face_crop=None, audio="scene", log=lambda s: None):
+    """Write the beats as one 1080x1920 clip. offset = seconds the face video started before the scene video."""
+    size = (W, TOP) if face else (W, H); low = (W, H - TOP); tmp = Path(out).with_suffix(".video.mp4"); total = 0
+    enc = subprocess.Popen([env.ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
+    try:
+        for i, b in enumerate(beats):
+            need = round(b["t1"] * FPS) - round(b["t0"] * FPS); src = [_frames(scene, b["start"], b["end"] - b["start"], size, scene_crop)]
+            if face: src.append(_frames(face, b["start"] + offset, b["end"] - b["start"], low, face_crop))
+            cur = [next(s, None) for s in src]; pos = 0
+            if any(c is None for c in cur): raise ValueError(f"beat {i + 1}: no picture at {b['start']:.1f} s. Check the times and the offset.")
+            for k in range(need):
+                want = int(k / FPS * b["speed"] * 60)
+                while pos < want:
+                    new = [next(s, None) for s in src]; pos += 1
+                    cur = [n if n is not None else c for n, c in zip(new, cur)]
+                z = ramp(b, k / FPS); at = b["at"] or [.5, .45]
+                parts = [_zoomed(c, z if (len(cur) == 1 or (j == 1) == (b["look"] == "face")) else 1, at) for j, c in enumerate(cur)]
+                enc.stdin.write(np.ascontiguousarray(np.vstack(parts) if face else parts[0]).tobytes())
+            for s in src: s.close()
+            total += need; log(f"beat {i + 1}/{len(beats)}")
+    finally:
+        enc.stdin.close(); code = enc.wait()
+    if code: raise RuntimeError("could not write the cut")
+    a, d = (face, offset) if audio == "face" and face else (scene, 0.0); args, ch = [], []
+    for i, b in enumerate(beats):
+        n = b["t1"] - b["t0"]; args += ["-ss", f"{b['start'] + d:.3f}", "-t", f"{b['end'] - b['start']:.3f}", "-i", str(a)]
+        ch.append(f"[{i}:a:0]aresample=48000,aformat=channel_layouts=stereo,{_tempo(b['speed'])},apad,atrim=0:{n:.4f},asetpts=PTS-STARTPTS,"
+                  f"afade=t=in:d=0.01,afade=t=out:st={max(0, n - .01):.4f}:d=0.01[a{i}]")
+    n = len(beats)
+    subprocess.run([env.ffmpeg(), "-v", "error", "-y", *args, "-i", str(tmp), "-filter_complex",
+                    ";".join(ch) + ";" + "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[o]", "-map", f"{n}:v", "-map", "[o]",
+                    "-t", f"{total / FPS:.4f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", str(out)], check=True)
+    tmp.unlink(); return total / FPS
+
+
+def music(song, cues, length, out):
+    """One track with real silence between the pieces, at a level that stays under the voices."""
+    import wave
+    sr = 48000; x = _pcm(song, sr=sr, ch=2); m = np.zeros((int(length * sr), 2), np.float32)
+    act = np.sqrt((x[:len(x) // 4800 * 4800].reshape(-1, 9600) ** 2).mean(1)); act = act[act > act.max() * .05]
+    g = 10 ** (-24 / 20) / max(1e-6, float(np.sqrt((act ** 2).mean())))
+    for a, z, s in cues:
+        i, n = int(a * sr), int((min(z, length) - a) * sr); p = x[int(s * sr):int(s * sr) + n] * g
+        if not len(p): continue
+        p = p.copy(); f = min(len(p), int((.6 if z >= length - .05 else .03) * sr)); q = min(len(p), 1440)
+        p[-f:] *= np.linspace(1, 0, f)[:, None]; p[:q] *= np.linspace(0, 1, q)[:, None]; m[i:i + len(p)] += p[:len(m) - i]
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(m, -1, 1) * 32767).astype(np.int16).tobytes())

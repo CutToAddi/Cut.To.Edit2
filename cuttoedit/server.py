@@ -45,6 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, then cut_reaction. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -1948,9 +1949,10 @@ def _beats(p, words, limit):
         times = [0.0, *sorted(set(p["cut_times"]))]
         cand = [((t + times[i+1])/2 if i+1<len(times) else t+.25, f"Shot {i+1}", [])
                 for i,t in enumerate(times)]
-    for i, c in enumerate(p.get("cards", [])):
+    if p.get("moments"): cand = [(float(m["t"]), str(m["label"]), []) for m in p["moments"]]      # reaction edits: one frame per decision
+    for i, c in enumerate(p.get("cards", []) if not p.get("moments") else []):
         cand.append((c["t0"] + min(1.0, (c["t1"] - c["t0"]) * .65), f"Full-screen card '{c.get('type')}'" + (f": {c.get('headline')}" if c.get("headline") else ""), [f"cards[{i}]"]))
-    for i, o in enumerate(p.get("overlays", [])):
+    for i, o in enumerate(p.get("overlays", []) if not p.get("moments") else []):
         lab = o.get("label") or o.get("text") or o.get("title") or o.get("icon") or ""
         cand.append((o["t0"] + min(.7, (o["t1"] - o["t0"]) * .6), f"Graphic '{o.get('type', 'html')}'" + (f": {lab}" if lab else ""), [f"overlays[{i}]"]))
     for i, b in enumerate(p.get("big", [])): cand.append((b["t0"] + .6, f"Big word: {b.get('word') or b.get('words', [{}])[0].get('w', '')}", [f"big[{i}]"]))
@@ -2461,6 +2463,8 @@ from cuttoedit import reference_review
 reference_review.register(sys.modules[__name__])
 from cuttoedit import recipes
 recipes.register(sys.modules[__name__])
+from cuttoedit import reaction_edit
+reaction_edit.register(sys.modules[__name__])
 from cuttoedit import reference_gate
 reference_gate.register(sys.modules[__name__])
 auto_edit.register(sys.modules[__name__])

@@ -25,6 +25,14 @@
   },
   "tools": [
     {
+      "name": "find_reactions",
+      "description": "Find loud, laugh-like and suddenly quiet moments in long footage, with pictures"
+    },
+    {
+      "name": "cut_reaction",
+      "description": "Cut reaction footage from reasoned decisions: zooms, slow motion, fail sounds and song timing"
+    },
+    {
       "name": "setup_cuttoedit",
       "description": "One-time setup: downloads the speech, cut-out and renderer models (~700 MB)."
     },

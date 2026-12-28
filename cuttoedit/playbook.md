@@ -35,6 +35,32 @@ Show the numbered storyboard and explain any adjustments, fallback choices and u
 
 Wait for the user to explicitly approve the displayed storyboard. Call approve_and_export with that project_id, storyboard_id and approved=true only after that reply. Poll render_status and give the user the completed file path. Never infer approval from the initial edit request or a passing check.
 
+## Reaction editing (gaming, couples, friends, fails, funny vlogs)
+Use this instead of the explainer rules when people react to something and nobody is presenting. Long footage is fine.
+
+1. `find_reactions(video)` listens to the whole recording and shows the picture at each clue: loud, laugh-like, sudden quiet.
+   These are places to look, not proof that something is funny. Read the pictures, and ask the user which moments they
+   remember and the exact words of any joke line. Speech recognition is unreliable for Hindi and Hinglish.
+2. Choose ONE situation: a goal, some tries, a payoff. Say it in one sentence. No collection of random clips.
+3. Write one decision per beat for `cut_reaction`. Each needs `happens`, `job`, `move` and `why`. `move: "none"` is a normal answer.
+4. Read its notes, fix what they point at, draw the storyboard, collect all feedback, then change it once.
+
+Who to look at: the action until the hit, then the face. The best face is often the partner laughing, not the one who failed.
+| Moment | Decision |
+| --- | --- |
+| a face changes: shock, regret, a stare | `crash_zoom` with `look: "face"`, `hit` on the change, then hold |
+| a slow realisation, a silent look | `slow_motion` at 0.5-0.6 or `push_in`, `music: "off"` |
+| a tense run before the result | `slow_motion` at 0.4-0.6, only once or twice in the video |
+| a fail | `job: "fail"`, `hit` on the exact frame. The song stops, one sound plays, then show the reaction |
+| the same fail again | shorter, with a different sound |
+| the best fail | `wasted`, once |
+| a real laugh or a great line | `move: "none"`, `sound: "none"`. Let it play |
+| the win or last line | `job: "payoff"`, `hit` on the win. The song's big moment lands there |
+
+Music: one song. Before the biggest moment, take it away. Choose `song_hit` (the chorus, drop or a lyric that comments on the
+situation); without it the drop is measured. Text: real words, few of them, never a caption that explains the joke.
+Open on the goal or the best line within 2 seconds. End on people.
+
 ## The guided conversation for other edits
 Most users are creators, not editors. Lead them step by step in plain friendly words (no jargon: "style", "graphics",
 "pauses" - not "overlays", "holds", "LUFS"). Give numbered options with a recommended default so they can reply "1" or
@@ -229,6 +255,7 @@ How to choose (say why in one line, offer one alternative):
 | calm teaching, podcast or interview clip, business / tech insight | notebook-explainer |
 | bold talking head: opinions, myth-busting, creator tips, 'stop doing this', personal brand with a strong hook | lime-spotlight |
 | calm, airy, premium talking head: lifestyle, study, self-improvement, storytelling, a human hand-made feel | paper-gold |
+| people reacting: gaming, couples, friends, fails, challenges | reaction (follow 'Reaction editing') |
 | none of these fit | clone a reel they like (`clone_reel`), or `community_styles` |
 
 Learning a NEW template from a reference (`clone_reel` for a link, `analyze_reference` for a file) → look at the sheets
