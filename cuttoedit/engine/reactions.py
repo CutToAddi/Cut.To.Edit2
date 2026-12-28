@@ -206,7 +206,7 @@ def overlay(t0, t1, text, color, y=TOP):
     """Overlays fade in softly; start early and switch on hard so the words land exactly on the hit."""
     rows, size = box(text, color); p = .3
     return dict(type="html", layer="front", t0=round(t0 - p, 3), t1=round(t1 + p, 3), html=(
-        f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .005:.3f} - var(--t))*1000,1))">'
+        f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .5 / FPS:.3f} - var(--t))*1000,1))">'
         f'<div style="position:absolute;left:130px;width:820px;top:{y}px;translate:0 -50%;display:flex;flex-direction:column;align-items:center;'
         f"font:700 {size}px/1.17 'Avenir Next','Montserrat','Inter Tight',sans-serif\">{rows}</div></div>"))
 
@@ -217,7 +217,7 @@ MEMES = env.USER_TEMPLATES / "gaming-memes" / "memes"         # optional pack th
 def picture(t0, t1, body):
     p = .3
     return dict(type="html", layer="front", t0=round(t0 - p, 3), t1=round(t1 + p, 3), html=
-                f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .005:.3f} - var(--t))*1000,1))">{body}</div>')
+                f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .5 / FPS:.3f} - var(--t))*1000,1))">{body}</div>')
 
 
 def sprite(name, t0, t1, stacked):
@@ -234,7 +234,7 @@ def plan(beats, have, music_file=None, stacked=False, teaser=0):
     for i, b in enumerate(beats):
         if b["job"] == "fail": p["shake"].append(dict(t=round(b["h"], 3), amp=16))
         if b["move"] == "wasted":
-            p["fx"].append(dict(t0=round(b["h"], 3), t1=round(b["t1"], 3), type="bw"))
+            p["fx"].append(dict(t0=round(b["h"], 3), t1=round(b["t1"] - .5 / FPS, 3), type="bw"))
             if (MEMES / "wasted.png").exists(): p["overlays"].append(picture(b["h"] + .3, b["t1"], f'<img src="{(MEMES / "wasted.png").as_uri()}" style="position:absolute;left:140px;width:800px;top:{TOP - 60 if stacked else 1300}px;translate:0 -50%;scale:calc(1 + .5*(1 - min(1,max(0,var(--t) - .3)/.12)))">'))
             elif not b["text"]: b = dict(b, text="*WASTED*")
         if b["meme"] and (MEMES / "sprites.json").exists(): p["overlays"].append(sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked))

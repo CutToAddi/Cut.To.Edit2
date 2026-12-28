@@ -227,8 +227,9 @@ def cold_open(beats, out):
 
 def lay(beats, ss):
     """Give every shot its place in the finished video, and every beat its new times."""
-    t = 0.0
-    for s in ss: s["t0"] = t; t += (s["end"] - s["start"]) / s["speed"]; s["t1"] = t
+    t, frame = 0.0, lambda x: math.floor(x * rx.FPS + .5) / rx.FPS             # every change sits exactly on a frame
+    for s in ss: s["t0"] = frame(t); t += (s["end"] - s["start"]) / s["speed"]; s["t1"] = frame(t)
+    t = frame(t)
     for i, b in enumerate(beats):
         mine = [s for s in ss if s["beat"] == i and not s.get("teaser")]; b["t0"], b["t1"] = mine[0]["t0"], mine[-1]["t1"]
         s = next((s for s in mine if s["start"] - .001 <= b["hit"] <= s["end"] + .001), None) or min(mine, key=lambda s: abs(s["start"] - b["hit"]))
@@ -241,7 +242,7 @@ def on_beat(ss, cues, beats_s):
     grid = [a + b - s for a, z, s in cues for b in beats_s if s <= b < s + z - a]; n = 0
     for p, q in zip(ss, ss[1:]):
         if abs(p["end"] - q["start"]) > .002 or p["speed"] != q["speed"] or q["ease"] == "crash" or not grid: continue
-        g = min(grid, key=lambda x: abs(x - q["t0"])); d = g - q["t0"]
+        g = math.floor(min(grid, key=lambda x: abs(x - q["t0"])) * rx.FPS + .5) / rx.FPS; d = g - q["t0"]
         if .01 < abs(d) < .22 and q["t0"] + d - p["t0"] > .4 and q["t1"] - q["t0"] - d > .4:
             p["t1"] = q["t0"] = g; p["end"] = q["start"] = round(p["end"] + d * p["speed"], 3); n += 1
     return n

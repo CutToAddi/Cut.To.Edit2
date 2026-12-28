@@ -64,6 +64,7 @@ class ReactionTests(unittest.TestCase):
         beats, _, _ = rx.check(BEATS, 20)
         ss, total = self.direct(beats)
         self.assertAlmostEqual(sum(s["t1"] - s["t0"] for s in ss), total)
+        self.assertTrue(all(abs(s["t1"] * 30 - round(s["t1"] * 30)) < 1e-6 for s in ss))
         for s in ss:
             b = beats[s["beat"]]
             self.assertTrue(b["start"] - .01 <= s["start"] < s["end"] <= b["end"] + .01)
