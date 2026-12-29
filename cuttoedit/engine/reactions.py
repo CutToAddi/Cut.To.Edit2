@@ -231,14 +231,18 @@ def sprite(name, t0, t1, stacked, place=None):
     """An animated meme in a free corner, never over a face. None when no corner is free for long enough to read it."""
     all_ = json.loads((MEMES / "sprites.json").read_text())
     if name not in all_: raise ValueError(f"no meme called '{name}'. Available: {', '.join(all_)}")
-    s = all_[name]; w = 300; h = w * s["h"] / s["w"]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,max(0,var(--t) - .3)*{s['fps']},1),{s['frames']})"
-    x, y, t1 = place(t0, t1, w, h) if place else (135, (TOP - 60 if stacked else 860) - h, t1)
+    s = all_[name]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,max(0,var(--t) - .3)*{s['fps']},1),{s['frames']})"
+    w = 300; h = w * s["h"] / s["w"]; x, y, t1, k = place(t0, t1, w, h) if place else (135, (TOP - 60 if stacked else 860) - h, t1, 1); w, h = w * k, h * k
     if t1 - t0 < .6: return None
-    return picture(t0, t1, f'<div style="--f:{f};position:absolute;left:{x:.0f}px;top:{y:.0f}px;width:{w}px;height:{h:.0f}px;background-image:url(\'{(MEMES / s["file"]).as_uri()}\');background-repeat:no-repeat;'
+    return picture(t0, t1, f'<div style="--f:{f};position:absolute;left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;background-image:url(\'{(MEMES / s["file"]).as_uri()}\');background-repeat:no-repeat;'
                    f'background-size:{c * 100}% {r * 100}%;background-position:calc(mod(var(--f),{c})*{100 / (c - 1):.4f}%) calc(round(down,var(--f)/{c},1)*{100 / (r - 1):.4f}%)"></div>')
 
 
 def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None):
+    pics = {}
+    for i, b in enumerate(beats):                             # no room for the picture means no sound of it either
+        if b["meme"] and (MEMES / "sprites.json").exists(): pics[i] = sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked, place and (lambda *a, b=b: place(*a, bool(b["text"]))))
+    beats = [dict(b, meme=None) if i in pics and not pics[i] else b for i, b in enumerate(beats)]
     p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have, teaser), shake=[], fx=[], music_choice="none")
     for i, b in enumerate(beats):
         if b["job"] == "fail": p["shake"].append(dict(t=round(b["h"], 3), amp=16))
@@ -246,9 +250,7 @@ def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None):
             p["fx"].append(dict(t0=round(b["h"], 3), t1=round(b["t1"] - .5 / FPS, 3), type="bw"))
             if (MEMES / "wasted.png").exists(): p["overlays"].append(picture(b["h"] + .3, b["t1"], f'<img src="{(MEMES / "wasted.png").as_uri()}" style="position:absolute;left:140px;width:800px;top:{TOP - 60 if stacked else 1300}px;translate:0 -50%;scale:calc(1 + .5*(1 - min(1,max(0,var(--t) - .3)/.12)))">'))
             elif not b["text"]: b = dict(b, text="*WASTED*")
-        if b["meme"] and (MEMES / "sprites.json").exists(): 
-            o = sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked, place and (lambda *a, b=b: place(*a, bool(b["text"]))))
-            if o: p["overlays"].append(o)
+        if pics.get(i): p["overlays"].append(pics[i])
         if b["text"]:
             a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" else b["t0"]
             z = b["t1"] if b["t1"] - a > .8 or i + 1 == len(beats) or beats[i + 1]["text"] else min(beats[i + 1]["t1"], a + 1.2)

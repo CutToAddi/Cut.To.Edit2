@@ -111,10 +111,13 @@ class ReactionTests(unittest.TestCase):
     def test_memes_never_cover_a_face(self):
         person = lambda x, y: {t / 2: (x, y, .1, 0) for t in range(20)}
         shot = lambda a, z, view: dict(t0=a, t1=z, start=a, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
-        x, y, z = dr.clear_spot([shot(0, 2, "full_both")], [person(.25, .35)], 0, 2, 300, 280, True)       # his face is in the usual corner
-        self.assertEqual((x, z), (645, 2))
-        x, y, z = dr.clear_spot([shot(0, 1, "split_both"), shot(1, 2, "full_both")], [person(.25, .35), person(.75, .35)], 0, 2, 300, 280, True)
-        self.assertTrue(y == 1240 or z <= 1.01, (x, y, z))
+        x, y, z, k = dr.clear_spot([shot(0, 2, "full_both")], [person(.25, .35)], 0, 2, 300, 280, True)       # his face is in the usual corner
+        self.assertEqual((x, z, k), (645, 2, 1))
+        x, y, z, k = dr.clear_spot([shot(0, 1, "split_both"), shot(1, 2, "full_both")], [person(.25, .35), person(.75, .35)], 0, 2, 300, 280, True)
+        leave = z
+        x, y, z, k = dr.clear_spot([shot(0, 2, "full_close")], [person(.46, .3)], 0, 2, 450, 500, True)      # little room beside her: smaller
+        self.assertTrue(z == 2 and k < 1)
+        self.assertAlmostEqual(leave, 1)                                        # both corners taken after the cut: leave on the cut
         self.assertEqual(dr.clear_spot([shot(0, 2, "split_both")], [person(.5, .5)], 0, 2, 300, 280, True)[0], 135)
 
     def test_flags_machine_captions(self):

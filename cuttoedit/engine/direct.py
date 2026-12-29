@@ -294,9 +294,9 @@ def _at(s, t):
 
 
 def clear_spot(ss, persons, t0, t1, w, h, stacked, text=False):
-    """-> (left, top, until): a place for a meme picture that never touches a face, for as long as that is true."""
-    low = (rx.TOP - 60 if stacked else 860) - h; spots = [(135, low), (945 - w, low), (135, 230), (945 - w, 230), (135, 1520 - h), (945 - w, 1520 - h)]
-    def hit(x, y, t):
+    """-> (left, top, until, size): a place for a meme picture that never touches a face, for as long as that is true."""
+    low = rx.TOP - 60 if stacked else 860; spots = [(x, y, k) for k in (1, .8, .65) for x, y in ((135, low - h * k), (945 - w * k, low - h * k), (135, 230), (945 - w * k, 230))]      # on the wall or the game, never on a body
+    def hit(x, y, t, w, h):
         s = next((s for s in ss if s["t0"] - 1e-6 <= t < s["t1"]), None)
         if text and x < 950 and x + w > 130 and y < rx.TOP + 70 and y + h > rx.TOP - 55: return True
         if s is None: return False
@@ -305,15 +305,16 @@ def clear_spot(ss, persons, t0, t1, w, h, stacked, text=False):
         if not stacked and not persons: return False
         for p in persons:
             cx, cy, fh, _ = where(p, *(2 * [s["start"] + (t - s["t0"]) * s["speed"]])); fx, fy, f = (cx - r[0]) / r[2] * rx.W, oy + (cy - r[1]) / r[3] * ph, fh / r[3] * ph
-            if x < fx + f * .6 and x + w > fx - f * .6 and y < fy + f * .75 and y + h > max(oy, fy - f * .9): return True
+            if not 0 <= fx <= rx.W: continue                                          # only a slice of them is in the picture
+            if x < fx + f * .42 and x + w > fx - f * .42 and y < fy + f * .75 and y + h > max(oy, fy - f * .9): return True
         return False
     best = None
-    for x, y in spots:
-        until = next((t for t in np.arange(t0, t1, .1) if hit(x, y, t)), t1)
-        if until >= t1 - 1e-6: return x, y, t1
+    for x, y, k in spots:
+        until = next((t for t in np.arange(t0, t1, .1) if hit(x, y, t, w * k, h * k)), t1)
+        if until >= t1 - 1e-6: return x, y, t1, k
         cut = max([s["t1"] for s in ss if s["t1"] <= until + .101] or [t0]) if until > t0 else t0       # leave on a cut, not in the middle of a shot
         cut = cut if cut - t0 >= .6 else until
-        if best is None or cut > best[2] + .3: best = (x, y, cut)
+        if best is None or cut > best[2] + .3: best = (x, y, cut, k)
     return best
 
 
