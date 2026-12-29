@@ -357,6 +357,11 @@ Third-party models, fonts and libraries keep their own licences: see [THIRD_PART
 Made by [Prasheek Kamble](https://github.com/prashdev). Questions and
 bug reports go in [Issues](https://github.com/prashdev/Cut.To.Edit/issues).
 
+## Trips and recaps
+
+Attach the clips of a trip, a day out or a whole year, add a song if you like, and say **Make a Reel from these**. Cut To Edit looks at every clip, finds
+the feeling, picks the shots that help it, and puts your best picture on the biggest moment of the song. You do not need to know anything about editing.
+
 ## Gaming Memes
 
 Attach gameplay and a reaction camera recording. Say **Make a Gaming Memes preview** and optionally attach reference reels. The first preview needs internet for the speech cleanup model. If the recordings have no common audio, supply the offset in seconds (positive when the camera started first). Review the sync, words, reactions and ending before export. Scene changes can resemble falls or wins.
