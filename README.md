@@ -235,6 +235,14 @@ on the beat of your own song, or export without music and add a sound in the app
 **Fonts.** The text styles use Helvetica Neue, Arial and Times New Roman when they're on your computer (Mac and
 Windows have them), and free look-alikes otherwise. You can name any font installed on your computer.
 
+## Reaction editing
+
+For gaming, couples, friends, fails and funny vlogs. Give Cut To Edit the raw footage, even hours of it, and say
+*"make a funny Reel from this"*. You do not need to know anything about editing. It looks for the story between the people,
+decides whose face matters at each moment, cuts faster as the tension grows, stops the song on a fail and lands it on the win.
+A separate face video can sit below the gameplay; the two are lined up by their sound. It then reviews its own cut and fixes
+weak moments before showing you a storyboard. Telling it what made you laugh still helps.
+
 ## Community styles
 
 Styles made and shared by other Cut To Edit editors, ideal if you're new and not sure what to ask for.

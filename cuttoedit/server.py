@@ -45,6 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. Make the editing choices yourself: the user may not know editing. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -305,16 +306,26 @@ def _plan_arg(d, plan, note="plan from the AI"):
 SETUP = {"running": False, "log": [], "error": None}
 
 @mcp.tool()
-def setup_cuttoedit() -> str:
+def setup_cuttoedit(other_languages: bool = False, meme_pack: bool | None = None) -> str:
     """One-time setup on this computer: downloads the speech and person-cutout models (~700 MB), a headless
     browser for graphics, and builds the sound-effects kit. Runs in the background: call it again every ~30 s
-    until it reports ready:true (tell the user it can take 5-30 minutes on a slow connection)."""
+    until it reports ready:true (tell the user it can take 5-30 minutes on a slow connection).
+    other_languages=true adds the optional speech model for Hindi, Hinglish and ~90 more languages (564 MB): only after the user agreed.
+    meme_pack=true adds meme pictures and sounds (laughing dog, dancing cat, WASTED, Indian memes and about 80 sounds, no songs, 34 MB) after the user said yes;
+    meme_pack=false remembers that they said no."""
     st = env.status()
-    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser"))
+    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser")) and (not other_languages or st["other_languages"]) and (not meme_pack or st["meme_pack"])
+    if meme_pack is not None:
+        env.HOME.mkdir(parents=True, exist_ok=True)
+        if meme_pack: (env.HOME / "no_memes").unlink(missing_ok=True)
+        else: (env.HOME / "no_memes").touch()
     if not ready and not SETUP["running"]:
         SETUP.update(running=True, error=None)
         def go():
-            try: env.setup(log=SETUP["log"].append)
+            try:
+                env.setup(log=SETUP["log"].append)
+                if meme_pack: env.setup_memes(log=SETUP["log"].append)
+                if other_languages: env.setup_languages(log=SETUP["log"].append)
             except Exception as e: SETUP["error"] = str(e)[-2000:]
             SETUP["running"] = False
         threading.Thread(target=go, daemon=True).start(); time.sleep(3)
@@ -1948,9 +1959,10 @@ def _beats(p, words, limit):
         times = [0.0, *sorted(set(p["cut_times"]))]
         cand = [((t + times[i+1])/2 if i+1<len(times) else t+.25, f"Shot {i+1}", [])
                 for i,t in enumerate(times)]
-    for i, c in enumerate(p.get("cards", [])):
+    if p.get("moments"): cand = [(float(m["t"]), str(m["label"]), []) for m in p["moments"]]      # reaction edits: one frame per decision
+    for i, c in enumerate(p.get("cards", []) if not p.get("moments") else []):
         cand.append((c["t0"] + min(1.0, (c["t1"] - c["t0"]) * .65), f"Full-screen card '{c.get('type')}'" + (f": {c.get('headline')}" if c.get("headline") else ""), [f"cards[{i}]"]))
-    for i, o in enumerate(p.get("overlays", [])):
+    for i, o in enumerate(p.get("overlays", []) if not p.get("moments") else []):
         lab = o.get("label") or o.get("text") or o.get("title") or o.get("icon") or ""
         cand.append((o["t0"] + min(.7, (o["t1"] - o["t0"]) * .6), f"Graphic '{o.get('type', 'html')}'" + (f": {lab}" if lab else ""), [f"overlays[{i}]"]))
     for i, b in enumerate(p.get("big", [])): cand.append((b["t0"] + .6, f"Big word: {b.get('word') or b.get('words', [{}])[0].get('w', '')}", [f"big[{i}]"]))
@@ -2382,6 +2394,7 @@ def _todo(c):
                                        "Put it in Downloads and tell me the name - or I make an original track, or none (add a sound in the app).' "
                                        "Their song -> cut_to_music (montage of clips) / fit_music (talking video) / song= (preset, remake) FIRST, "
                                        "then save_choices(music='own song'); otherwise save_choices(music='ours' or 'none')")
+    if c.get("reaction_review") == "open": todo.append("REVIEW YOUR CUT: review_reaction - look at every shot as a stranger, answer its questions, fix and cut again until it passes")
     if not c.get("storyboard_at"): todo.append("STORYBOARD: write the plan, call storyboard, walk through it and get their OK")
     if not c.get("font"): todo.append("FONTS: keep the style's font or upload their own .ttf/.otf (add_font)")
     if "colors" not in c: todo.append("BRAND COLOURS: keep the style's, hex codes, or from a logo (colors_from_image)")
@@ -2461,6 +2474,8 @@ from cuttoedit import reference_review
 reference_review.register(sys.modules[__name__])
 from cuttoedit import recipes
 recipes.register(sys.modules[__name__])
+from cuttoedit import reaction_edit
+reaction_edit.register(sys.modules[__name__])
 from cuttoedit import reference_gate
 reference_gate.register(sys.modules[__name__])
 auto_edit.register(sys.modules[__name__])

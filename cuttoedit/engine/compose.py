@@ -703,7 +703,7 @@ def motion_blur(img, s, vertical=False):
     return transform(out, 1 + 0.06 * s)
 
 dot = np.zeros((H, W), np.float32)
-dot[7::14, 7::14] = 1; dot = cv2.GaussianBlur(dot, (0, 0), 1.0); dot = dot / dot.max() * 0.10
+dot[7::14, 7::14] = 1; dot = cv2.GaussianBlur(dot, (0, 0), 1.0); dot = dot / dot.max() * float(plan.get("dot_grid", 0.10))      # 0 = leave the footage clean
 
 # ---------- render ----------
 cap = cv2.VideoCapture(src)

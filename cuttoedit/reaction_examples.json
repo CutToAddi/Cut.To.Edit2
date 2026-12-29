@@ -1,0 +1,199 @@
+{
+ "whole_reels": [
+  {
+   "title": "She has one job (33 s, finished Reel)",
+   "story": {
+    "want": "She has to cross while he holds the bridge",
+    "obstacle": "She keeps falling just before the end",
+    "turn": "He runs out of patience and she laughs at him",
+    "payoff": "She crosses"
+   },
+   "shape": [
+    "0-3 goal in one line of text, both on screen",
+    "3-7 first try, falls at the last step: song dies, one sound",
+    "7-10 leave the game completely, both faces: the embarrassment is the joke",
+    "10-14 second try, same mistake",
+    "14-17 his hand waves left and right: fast zoom on him, no words needed",
+    "17-20 straight to her laughing at him: this is the real punchline",
+    "20-24 third try, text says she MADE IT, then she falls: the celebration makes the fall funnier",
+    "24-27 WASTED, only here",
+    "27-31 last try, played almost straight",
+    "31-33 people, not the game"
+   ],
+   "lesson": "The fails are the setup. The two people reacting to each other are the joke."
+  },
+  {
+   "title": "She finally gets to hit him (31 s, finished Reel)",
+   "story": {
+    "want": "She wants to beat him at a hammer game",
+    "obstacle": "He keeps teasing her",
+    "turn": "She wins and enjoys it too much",
+    "payoff": "He takes his revenge in the rematch"
+   },
+   "shape": [
+    "0-5 nine cuts: every hit switches between his face and the game",
+    "5-7 WASTED early, because being hit IS the story",
+    "7-11 her face close, laughing harder with each hit",
+    "11-13 full screen, her victory line, uncut",
+    "13-16 slow push on his blank face, no sound: the contrast is the joke",
+    "16-18 'one more', the turn in two words",
+    "18-27 rematch, faces swap: now his grin, then her smile falling",
+    "27-31 both, sitting with it"
+   ],
+   "lesson": "The face on screen always belongs to whoever is losing or enjoying it most. When power flips, the faces flip."
+  },
+  {
+   "title": "The stare (52 s, finished Reel)",
+   "story": {
+    "want": "He coaches her across, loudly",
+    "obstacle": "His coaching makes it worse",
+    "turn": "They stop and stare at each other",
+    "payoff": "She crosses and he is her biggest fan"
+   },
+   "shape": [
+    "0-7 his shouted words appear on each shout; the rhythm is his voice",
+    "7-15 almost, almost, fall: the song is cut on half a word",
+    "15-25 same again, shorter",
+    "25-35 the last failure: everything stops, slow motion on two faces, sad violin",
+    "35-40 one try with almost nothing added",
+    "40-52 the chorus finally finishes its line on the win"
+   ],
+   "lesson": "The song is teased and refused all through the video, so letting it finish is the reward."
+  }
+ ],
+ "single_decisions": [
+  {
+   "happens": "Partner has one simple task and is about to manage it",
+   "job": "fail",
+   "move": "none",
+   "sound_and_music": "fail sound on the fall, song stops",
+   "why": "She was nearly there, so the drop hurts more. Nothing else is added."
+  },
+  {
+   "happens": "He waves left and right, tired of explaining",
+   "job": "reaction",
+   "move": "crash_zoom",
+   "sound_and_music": "one deep boom, no text",
+   "why": "His hand and face tell the joke. A caption would explain it twice."
+  },
+  {
+   "happens": "She laughs at his frustration",
+   "job": "reaction",
+   "move": "push_in",
+   "sound_and_music": "no sound",
+   "why": "The real laugh is the punchline. Leave it alone."
+  },
+  {
+   "happens": "Third fall, just after she celebrated",
+   "job": "fail",
+   "move": "wasted",
+   "sound_and_music": "GTA sound, black and white",
+   "why": "The biggest fail, so it gets the only WASTED."
+  },
+  {
+   "happens": "He shouts directions: left, left, right",
+   "job": "try",
+   "move": "none",
+   "sound_and_music": "the exact words, one more on each shout",
+   "why": "The rhythm of his voice is the edit. No extra sounds."
+  },
+  {
+   "happens": "After many tries they stop and stare at each other",
+   "job": "reaction",
+   "move": "slow_motion",
+   "sound_and_music": "sad violin, song off, speed 0.6",
+   "why": "The game does not matter here. The look does."
+  },
+  {
+   "happens": "She swears at him",
+   "job": "reaction",
+   "move": "slow_motion",
+   "sound_and_music": "voice removed and bleeped, speed 0.55",
+   "why": "The slowed face is funnier than the word."
+  },
+  {
+   "happens": "She finally crosses",
+   "job": "payoff",
+   "move": "none",
+   "sound_and_music": "song's biggest line lands on the crossing",
+   "why": "Every earlier cut in the song was building to this."
+  },
+  {
+   "happens": "Both players die at once",
+   "job": "fail",
+   "move": "none",
+   "sound_and_music": "low boom, a key lyric about losing",
+   "why": "The lyric says it, so no meme is needed."
+  },
+  {
+   "happens": "They glare at the screen after dying",
+   "job": "reaction",
+   "move": "crash_zoom",
+   "sound_and_music": "silence, then START OVER",
+   "why": "The pause makes the restart funny."
+  },
+  {
+   "happens": "Same mistake again after a restart",
+   "job": "fail",
+   "move": "none",
+   "sound_and_music": "a different and shorter fail sound",
+   "why": "A repeat is funnier when it gets quicker."
+  },
+  {
+   "happens": "A wrong word comes out while complaining",
+   "job": "reaction",
+   "move": "push_in",
+   "sound_and_music": "quack over one word",
+   "why": "A tiny sound inside a real sentence. The zoom keeps creeping."
+  },
+  {
+   "happens": "Two people run through danger one after the other",
+   "job": "try",
+   "move": "slow_motion",
+   "sound_and_music": "whoosh, tension, speed 0.4",
+   "why": "Slow motion on the run makes the viewer wait for the hit."
+  },
+  {
+   "happens": "Last hit of a long fight, one player left",
+   "job": "try",
+   "move": "none",
+   "sound_and_music": "quiet heartbeat, song off",
+   "why": "Take the music away before the biggest moment."
+  },
+  {
+   "happens": "The boss is beaten",
+   "job": "payoff",
+   "move": "none",
+   "sound_and_music": "low boom, chorus starts",
+   "why": "The chorus starts on the win, not before it."
+  },
+  {
+   "happens": "He explains a jump with great confidence, then misses it",
+   "job": "fail",
+   "move": "none",
+   "sound_and_music": "one fail sound",
+   "why": "The confidence is the setup. Keep the whole explanation."
+  },
+  {
+   "happens": "She stares at him after his failed lesson",
+   "job": "reaction",
+   "move": "push_in",
+   "sound_and_music": "laughing dog in the corner, away from faces",
+   "why": "Her look is the answer to his lesson."
+  },
+  {
+   "happens": "A trap kills him seven times",
+   "job": "fail",
+   "move": "none",
+   "sound_and_music": "only the lyric on each death",
+   "why": "One running joke. Extra memes would hide it."
+  },
+  {
+   "happens": "They win and he puts his arm up",
+   "job": "payoff",
+   "move": "slow_motion",
+   "sound_and_music": "song runs to its end, speed 0.6 to 0.75",
+   "why": "Finish on people, not on the game."
+  }
+ ]
+}

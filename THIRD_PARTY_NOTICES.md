@@ -8,6 +8,7 @@ third-party components below. Each is used under its own licence. Nothing here c
 | Component | Use | Licence |
 |---|---|---|
 | NVIDIA Parakeet-TDT 0.6B v2 speech model (int8 ONNX export via sherpa-onnx) | word-timed transcription | CC-BY-4.0 |
+| OpenAI Whisper large-v3-turbo speech model (int8 ONNX export via sherpa-onnx, optional download) | Hindi and other languages | MIT |
 | MediaPipe Selfie Segmentation model | cutting the speaker out of the background | Apache-2.0 |
 | YuNet face detector (OpenCV Zoo, downloaded at setup) | keeping captions and text off the face | MIT |
 | Chromium (installed by Playwright) | drawing captions and graphics | BSD-style (Chromium licences) |
@@ -40,6 +41,11 @@ License 1.1. The copyright lines and full licence text are in
 The music, sound effects, templates, graphics engine, icons and website are original work by Cutting
 Film Entertainment. They are covered by the Cut To Edit licence. The music and sound effects are made
 with code at render time and carry no third-party rights.
+
+## Optional meme pack (not part of this repository)
+
+The meme pack is a separate download that the user chooses in the chat. Its pictures and sounds are well-known internet memes made by
+other people. They belong to their owners and are not covered by the Cut To Edit licence. The pack contains no songs.
 
 No third-party logos are included. Product names such as Claude, ChatGPT, Codex, Instagram, YouTube
 and TikTok are trademarks of their owners. They are used only to describe compatibility.
