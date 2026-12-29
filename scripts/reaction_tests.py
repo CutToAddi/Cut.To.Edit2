@@ -113,7 +113,7 @@ class ReactionTests(unittest.TestCase):
         shot = lambda a, z, view: dict(t0=a, t1=z, start=a, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
         x, y, z, k = dr.clear_spot([shot(0, 2, "full_both")], [person(.25, .35)], 0, 2, 300, 280, True)       # his face is in the usual corner
         self.assertEqual((x, z, k), (645, 2, 1))
-        x, y, z, k = dr.clear_spot([shot(0, 1, "split_both"), shot(1, 2, "full_both")], [person(.25, .35), person(.75, .35)], 0, 2, 300, 280, True)
+        x, y, z, k = dr.clear_spot([shot(0, 1, "split_both"), shot(1, 2, "full_both")], [person(.25, .35), person(.75, .35)], 0, 2, 300, 700, True)
         leave = z
         x, y, z, k = dr.clear_spot([shot(0, 2, "full_close")], [person(.46, .3)], 0, 2, 450, 500, True)      # little room beside her: smaller
         self.assertTrue(z == 2 and k < 1)
