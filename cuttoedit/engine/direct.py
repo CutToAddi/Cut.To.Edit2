@@ -132,12 +132,27 @@ def lively(b, level, t0):
 
 
 def goodbye(b, level, t0):
-    """End soon after the last voice. A held blank face lets the energy out."""
-    a, e = b["start"], b["end"]
-    if b["job"] not in ("reaction", "payoff") or b["hold"]: return e
+    """-> (start, end) of the last beat. Leave while they are still laughing: only the strongest stretch of the last look stays."""
+    a, e, k = b["start"], b["end"], b["speed"]
+    if b["job"] not in ("reaction", "payoff") or b["hold"]: return a, e
     x = level[int((a - t0) / .05):int((e - t0) / .05)]; loud = np.where(x > np.percentile(level, 70))[0]
     last = a + (loud[-1] + 1) * .05 if len(loud) else a
-    return min(e, max(last + .4 * b["speed"], a + 1.5 * b["speed"], b["hit"] + 1.0 * b["speed"]))
+    e = min(e, max(last + .3 * k, a + 1.2 * k, b["hit"] + .8 * k)); n = len(x)
+    def dip(c, lo, hi, first=True):                          # the nearest real pause around c, so no word is cut in half
+        q = np.arange(max(lo, c - .25), min(hi, c + .25) + .001, .05); i = np.clip(((q - a) / .05).astype(int), 0, n - 1)
+        if not len(q) or not n: return c
+        calm = q[x[i] <= x[i].min() + 4]; return float(calm[0] if first else calm[-1])
+    if b["job"] == "payoff":                                 # the win itself needs its run-up; only what follows is trimmed
+        far = b["hit"] + 1.8 * k
+        return a, dip(far, b["hit"] + 1.2 * k, e) if e > far + .25 else e
+    room = (1.4 if k == 1 else 2.2) * k
+    if e - a <= room + .3 or not n: return a, e
+    # the window with the most voice in it; a hit the editor chose always stays inside
+    lo, hi = (a, e - room) if b["hit"] <= a + .01 else (max(a, b["hit"] + .4 * k - room), min(e - room, b["hit"]))
+    y = np.convolve(np.clip(x, np.percentile(level, 30), None), np.ones(max(1, int(room / .05))), "valid")
+    c = [s for s in np.arange(lo, max(lo, hi) + .001, .05) if int((s - a) / .05) < len(y)] or [lo]
+    s = float(max(c, key=lambda s: y[int((s - a) / .05)])); z = dip(s + room, max(s + room - .25, b["hit"] + .3 * k), e)
+    return dip(s, a, max(a, min(s + .25, b["hit"] if b["hit"] > a + .01 else s + .25)), False), z
 
 
 def points(a, z, n, level, t0):
@@ -172,7 +187,7 @@ def shots(beats, level, t0, persons, ratio, stacked, pace="fast", crop=None, ope
         q = tighter(r, gain) if gain > 1 else r
         if ease == "crash" and persons: r, q = wide, close(ps[who], ratio, tg, tight)
         out.append(dict(beat=i, start=round(a, 3), end=round(z, 3), speed=b["speed"], view=view, who=who, r0=r, r1=q, ease=ease))
-    beats[-1]["end"] = goodbye(beats[-1], level, t0)
+    z = beats[-1]; z["start"], z["end"] = goodbye(z, level, t0); z["hit"] = min(max(z["hit"], z["start"]), z["end"])
     for i, b in enumerate(beats):
         full = "full" if stacked else "split"; T = b["tension"]; L = max(.95, (2.5 - .15 * T)) * slow * b["speed"]
         if b["hold"]: L = 99

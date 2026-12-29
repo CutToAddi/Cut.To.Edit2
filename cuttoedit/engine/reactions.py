@@ -171,6 +171,12 @@ def song_cues(beats, song_hit, song_start=0.0):
     return out
 
 
+def own_sound(meme, have, used=()):
+    """A meme is half sound: laughing-dog brings its laugh. Music is left out, the video has one song."""
+    pool = sorted(x for x in have if meme and x.startswith("meme-" + meme) and not x.endswith("-music"))
+    return min(pool, key=lambda x: (list(used).count(x), pool.index(x))) if pool else None
+
+
 def pick_sounds(beats, have, teaser=0):
     used, out = [], []
     if teaser:                                       # the cold open: a hit, then a rewind into the real start
@@ -178,7 +184,8 @@ def pick_sounds(beats, have, teaser=0):
         if boom: out.append(dict(t=.7, type=boom, vol=.55 if boom.startswith("meme-") else .4)); used.append(boom)
         if back: out.append(dict(t=round(max(0, teaser - .25), 3), type=back, vol=.35))
     for b in beats:
-        s = b["sound"]
+        s = b["sound"]; own = own_sound(b["meme"], have, used) if s in (None, "none") else None
+        if own: used.append(own); out.append(dict(t=round(b["h"], 3), type=own, vol=.7)); continue
         if s == "none": continue
         if s:
             s = s if s in have else "meme-" + s
@@ -224,7 +231,7 @@ def sprite(name, t0, t1, stacked):
     """An animated meme in the corner of the game, never over the players."""
     all_ = json.loads((MEMES / "sprites.json").read_text())
     if name not in all_: raise ValueError(f"no meme called '{name}'. Available: {', '.join(all_)}")
-    s = all_[name]; w = 300; h = w * s["h"] / s["w"]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,var(--t)*{s['fps']},1),{s['frames']})"
+    s = all_[name]; w = 300; h = w * s["h"] / s["w"]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,max(0,var(--t) - .3)*{s['fps']},1),{s['frames']})"
     return picture(t0, t1, f'<div style="--f:{f};position:absolute;left:135px;top:{(TOP - 60 if stacked else 860) - h:.0f}px;width:{w}px;height:{h:.0f}px;background-image:url(\'{(MEMES / s["file"]).as_uri()}\');background-repeat:no-repeat;'
                    f'background-size:{c * 100}% {r * 100}%;background-position:calc(mod(var(--f),{c})*{100 / (c - 1):.4f}%) calc(round(down,var(--f)/{c},1)*{100 / (r - 1):.4f}%)"></div>')
 

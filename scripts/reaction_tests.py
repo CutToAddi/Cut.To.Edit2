@@ -48,6 +48,26 @@ class ReactionTests(unittest.TestCase):
         s = [x["type"] for x in rx.pick_sounds(beats, {"boing", "scratch", "boom", "ding"})]
         self.assertEqual(s, ["boing", "boom", "scratch", "ding"])
 
+    def test_meme_brings_its_own_sound(self):
+        have = {"meme-laughing-dog-1", "meme-laughing-dog-2", "meme-dancing-cat-music", "boom"}
+        beats, _, _ = rx.check([beat(0, 3, "reaction", meme="laughing-dog", sound="none", hit=1), beat(3, 6, "reaction", meme="laughing-dog"),
+                                beat(6, 9, "reaction", meme="dancing-cat"), beat(9, 12, "reaction", meme="laughing-dog", sound="boom"), beat(12, 15, "payoff")], 20)
+        self.assertEqual([(s["t"], s["type"]) for s in rx.pick_sounds(beats, have)],
+                         [(1, "meme-laughing-dog-1"), (3, "meme-laughing-dog-2"), (9, "boom")])
+
+    def test_ending_keeps_only_the_best_look(self):
+        level = np.full(200, -40.0); level[20:30] = -20; level[80:100] = -5        # a mumble at 1 s, the big laugh at 4 to 5 s
+        def last(job, **k):
+            return dr.goodbye(rx.check([beat(0, .5, "payoff"), beat(.5, 8, job, **k)], 20)[0][-1], level, 0)
+        a, z = last("reaction")
+        self.assertLess(z - a, 2.2)
+        self.assertTrue(a <= 4 and z >= 5)
+        a, z = last("reaction", hit=1.5)
+        self.assertTrue(a <= 1.5 <= z)
+        self.assertEqual(last("reaction", hold=True), (.5, 8))
+        a, z = last("payoff", hit=2)
+        self.assertTrue(a == .5 and 3.2 <= z <= 4.1)
+
     def direct(self, beats, **k):
         left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}
         right = {t / 2: (.7, .4, .08, 5) for t in range(0, 40)}

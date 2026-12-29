@@ -157,6 +157,12 @@ def build(server, video, story, beats, song, song_hit, song_start, face_video, o
     have = {p.stem for p in server.env.SFX.glob("*.wav")}
     plan = rx.plan(clean, have, None, bool(face), teaser)
     rhythm = dr.measure(ss, plan["sfx"], [o["t0"] + .3 for o in plan["overlays"]])
+    win = next((b["h"] for b in reversed(clean) if b["job"] == "payoff"), None)
+    if win is not None and total - win > 3:
+        notes.append(f"The video runs {total - win:.1f} s after the win. Cut to the one best look and leave.")
+    for b in clean:
+        if b["meme"] and b["sound"] in (None, "none") and not rx.own_sound(b["meme"], have):
+            notes.append(f"The meme '{b['meme']}' has no sound of its own here. Give that beat a sound, or it will feel empty.")
     if pace == "fast" and rhythm["cuts_per_10s"] < 3.5:
         notes.append("This will feel slow. Choose shorter stretches with more happening, or more tries.")
     report = dict(length_s=round(total, 2), rhythm=rhythm, notes=notes, sounds=[(s["t"], s["type"]) for s in plan["sfx"]],
@@ -177,7 +183,7 @@ def build(server, video, story, beats, song, song_hit, song_start, face_video, o
     if quiet:
         notes.append(f"Beats {quiet}: almost no voice was recorded there. If someone is laughing or talking, try audio='face', or let the picture carry it.")
     if cues:
-        rx.music(track, cues, total, d / "reaction_music.wav", [(b["t0"], b["t1"]) for b in clean if b["hold"] or b["sound"] == "none"])
+        rx.music(track, cues, total, d / "reaction_music.wav", [(b["t0"], b["t1"]) for b in clean if b["hold"] or b["meme"] or b["sound"] == "none"])
         plan.update(music_file=str(d / "reaction_music.wav"), music_vol=1.0)
     (d / "words.json").write_text("[]")
     (d / "meta.json").write_text(json.dumps(dict(source=str(scene), clips=[str(scene)] + ([str(face)] if face else []),
@@ -261,7 +267,7 @@ def register(server):
         at the payoff. who: left, right or both = the face that makes this moment; leave out to follow whoever is livelier.
         move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
         hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
-        meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed).
+        meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed; its own sound plays with it, even when sound is "none").
         song_hit = second of the song that must land on the payoff. pace: fast or calm. Crops are "w:h:x:y" in pixels.
         Then call review_reaction. May return a pending task_id."""
         if audio not in ("scene", "face") or pace not in dr.PACE:
