@@ -26,7 +26,7 @@ INSTRUCTIONS = (
     "options with a recommended default: (1) STYLE first - show_styles (picture menu + 'help me choose' + 'copy a reel I "
     "love: paste its Instagram link' + 'describe your own style'), and ask them to share clips (Downloads + file names, in script order) and the script; (2) clips -> "
     "start_project; (2b) MUSIC right away, before anything is cut: 'do you have a song you want this cut to?' - their song is "
-    "LISTENED TO FIRST and the edit is built on its beats: a montage of clips -> cut_to_music(clips, song) (instead of start_project), "
+    "LISTENED TO FIRST and the edit is built on its beats: a trip or recap -> find_shots(clips, song), a beat montage of products or outfits -> cut_to_music(clips, song) (instead of start_project), "
     "a talking video -> fit_music(project_id, song), a preset / reel remake -> pass song=; never lay a song under a finished edit; "
     "(3) STORYBOARD - always build the plan and show the storyboard before any full video, collect "
     "feedback; (4) FONTS - keep the style's or upload their own (add_font); (5) BRAND COLOURS - keep, hex codes, or from a "
@@ -45,7 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
-    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. Make the editing choices yourself: the user may not know editing. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. For a trip, a day out or a recap made of clips use find_shots, cut_journey, review_reaction. It is one way of thinking: read 'The brain' in the playbook, pick the kind of video yourself and never ask the user to. Make the editing choices yourself: the user may not know editing. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -1116,8 +1116,8 @@ def _cut_to_music_impl(clips, song, length=None, start=None, look=None, locks=No
 @mcp.tool()
 def cut_to_music(clips: str | list[str], song: str, length_s: float | None = None, start_s: float | None = None,
                  look: str | None = None, locks: list[dict] | None = None, keep_from: str | None = None):
-    """MUSIC-FIRST EDIT: the user gave their own song (or picked one) for a montage of raw clips (b-roll, travel,
-    events, products, outfits - anything that isn't one person talking to camera). Listens to the song FIRST (tempo,
+    """BEAT MONTAGE: every cut on the beat of their song, for products, outfits, events and promos, or when the user asks for cuts
+    on the beat. For a trip, a day out or a recap use find_shots and cut_journey instead: they start from a feeling. Listens to the song FIRST (tempo,
     every beat moved onto the real hit, bars, energy, the drop, the big hits), reads the clips (sharp moments, motion,
     faces, where the action is), then cuts the clips ON the beats: long shots in calm parts, every 1-2 beats at the
     peak, a build that speeds up into the drop, a hit + punch-in on the drop, zoom pulses on bar starts, whips into
@@ -2609,6 +2609,8 @@ from cuttoedit import recipes
 recipes.register(sys.modules[__name__])
 from cuttoedit import reaction_edit
 reaction_edit.register(sys.modules[__name__])
+from cuttoedit import journey_edit
+journey_edit.register(sys.modules[__name__])
 from cuttoedit import reference_gate
 reference_gate.register(sys.modules[__name__])
 auto_edit.register(sys.modules[__name__])

@@ -33,6 +33,14 @@
       "description": "Look at a reaction cut shot by shot and fix weak moments before showing it"
     },
     {
+      "name": "find_shots",
+      "description": "Look at the clips of a trip or recap: best stretches, faces, light, colour and the song"
+    },
+    {
+      "name": "cut_journey",
+      "description": "Cut a trip or recap from one feeling, with the big moment on the song"
+    },
+    {
       "name": "cut_reaction",
       "description": "Direct reaction footage from its story: camera changes, close-ups, timing, sounds and song"
     },

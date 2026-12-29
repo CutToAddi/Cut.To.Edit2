@@ -296,16 +296,16 @@ def _tempo(speed):
     return ",".join(out + [f"atempo={speed:.4f}"])
 
 
-def music(song, cues, length, out, dips=()):
+def music(song, cues, length, out, dips=(), level=-24):
     """One track with real silence between the pieces, at a level that stays under the voices."""
     import wave
     sr = 48000; x = _pcm(song, sr=sr, ch=2); m = np.zeros((int(length * sr), 2), np.float32)
     act = np.sqrt((x[:len(x) // 4800 * 4800].reshape(-1, 9600) ** 2).mean(1)); act = act[act > act.max() * .05]
-    g = 10 ** (-24 / 20) / max(1e-6, float(np.sqrt((act ** 2).mean())))
+    g = 10 ** (level / 20) / max(1e-6, float(np.sqrt((act ** 2).mean())))
     for a, z, s in cues:
         i, n = int(a * sr), int((min(z, length) - a) * sr); p = x[int(s * sr):int(s * sr) + n] * g
         if not len(p): continue
-        p = p * min(1, 10 ** (-24 / 20) / max(1e-6, float(np.sqrt((p ** 2).mean()))))      # a loud chorus stays under the voices too
+        p = p * min(1, 10 ** (level / 20) / max(1e-6, float(np.sqrt((p ** 2).mean()))))      # a loud chorus stays under the voices too
         p = p.copy(); f = min(len(p), int(.03 * sr)); q = min(len(p), 1440)
         p[-f:] *= np.linspace(1, 0, f)[:, None]; p[:q] *= np.linspace(0, 1, q)[:, None]; m[i:i + len(p)] += p[:len(m) - i]
     v = np.ones(int(length * 20) + 3, np.float32)            # step back where a real laugh or line is the joke
