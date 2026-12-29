@@ -189,7 +189,7 @@ def shots(beats, level, t0, persons, ratio, stacked, pace="fast", crop=None, ope
         out.append(dict(beat=i, start=round(a, 3), end=round(z, 3), speed=b["speed"], view=view, who=who, r0=r, r1=q, ease=ease))
     z = beats[-1]; z["start"], z["end"] = goodbye(z, level, t0); z["hit"] = min(max(z["hit"], z["start"]), z["end"])
     for i, b in enumerate(beats):
-        full = "full" if stacked else "split"; T = b["tension"]; L = max(.95, (2.5 - .15 * T)) * slow * b["speed"]
+        full = "full" if stacked and not (b["meme"] and rx.talks(b["meme"])) else "split"; T = b["tension"]; L = max(.95, (2.5 - .15 * T)) * slow * b["speed"]
         if b["hold"]: L = 99
         after = b["hit"] + .3 * b["speed"]
         for a, z in lively(b, level, t0):
@@ -197,7 +197,7 @@ def shots(beats, level, t0, persons, ratio, stacked, pace="fast", crop=None, ope
             if b["job"] == "reaction" or b["job"] == "breather" or (b["job"] == "hook" and b["look"] == "face"):
                 who = pick(b, a, z) if persons else None; h = min(max(b["hit"], a), z)
                 if b["move"] == "crash_zoom":
-                    if h - a > .5: add(i, a, h, full + "_both"); a = h
+                    if h - a > .5: add(i, a, h, ("full" if stacked else "split") + "_both"); a = h
                     add(i, a, z, full + "_close", who, "crash", 1.1); continue
                 n = max(1, round((z - a) / (L * 1.35))); c = [a, *points(a, z, n, level, t0), z]
                 for k in range(len(c) - 1):              # faces answer each other: one, then the other
@@ -315,9 +315,10 @@ def text_height(ss, persons, t0, t1, w, h, stacked):
     return usual
 
 
-def clear_spot(ss, persons, t0, t1, w, h, stacked, text=0):
+def clear_spot(ss, persons, t0, t1, w, h, stacked, text=0, big=False):
     """-> (left, top, until, size): a place for a meme picture that never touches a face, for as long as that is true. text = height of a text box shown with it."""
     low = rx.TOP - 60 if stacked else 860; spots = [(x, y, k) for k in (1, .8, .65) for x, y in ((135, low - h * k), (945 - w * k, low - h * k), (135, 230), (945 - w * k, 230))]
+    if big: spots = [(540 - w / 2, low + 38 - h, 1), *spots]       # standing on the line between game and faces
     hit = lambda x, y, t, w, h: (text and y < text + 70 and y + h > text - 55) or on_face(ss, persons, stacked, t, x, y, w, h)
     best = None
     for x, y, k in spots:

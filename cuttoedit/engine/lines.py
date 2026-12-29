@@ -129,11 +129,13 @@ def hear_in(path, where, language, most=60):
     return out
 
 
+SPOKEN = {}                                                  # the language somebody chose for a file
 HEARD = {}                                                   # what was already heard in a file, so the cut can be checked without listening again
 
 
 def clues(path, start, end, moments=None, language=None):
     """-> (what was said, the funny clues). moments = what rx.listen returned, so long footage is only heard where it matters."""
+    if language: SPOKEN[str(path)] = language
     moments = rx.listen(path, start, end) if moments is None else moments; where = spans(moments, start, end); words = hear(path, where)
     said = hear_in(path, where, language) if language and language != "en" and env.languages_ok() else None
     if not words and not said: return [], []

@@ -227,12 +227,24 @@ def picture(t0, t1, body):
                 f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .5 / FPS:.3f} - var(--t))*1000,1))">{body}</div>')
 
 
+def pictures():
+    try: return set(json.loads((MEMES / "sprites.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError): return set()
+
+
+def talks(name):
+    """A meme that says a line needs room: it plays big over the game, with the face below."""
+    try: return bool(json.loads((MEMES / "sprites.json").read_text(encoding="utf-8")).get(name, {}).get("once"))
+    except (OSError, ValueError, AttributeError): return False
+
+
 def sprite(name, t0, t1, stacked, place=None):
     """An animated meme in a free corner, never over a face. None when no corner is free for long enough to read it."""
     all_ = json.loads((MEMES / "sprites.json").read_text())
     if name not in all_: raise ValueError(f"no meme called '{name}'. Available: {', '.join(all_)}")
     s = all_[name]; c, r = s["cols"], s["rows"]; f = f"mod(round(down,max(0,var(--t) - .3)*{s['fps']},1),{s['frames']})"
-    w = 300; h = w * s["h"] / s["w"]; x, y, t1, k = place(t0, t1, w, h) if place else (135, (TOP - 60 if stacked else 860) - h, t1, 1); w, h = w * k, h * k
+    if s.get("once"): t1 = min(t1, t0 + s["frames"] / s["fps"])          # a spoken line ends when it is said
+    big = bool(s.get("once")) and stacked; w = 560 if big else 300; h = w * s["h"] / s["w"]; x, y, t1, k = place(t0, t1, w, h, big) if place else (135, (TOP - 60 if stacked else 860) - h, t1, 1); w, h = w * k, h * k
     if t1 - t0 < .6: return None
     return picture(t0, t1, f'<div style="--f:{f};position:absolute;left:{x:.0f}px;top:{y:.0f}px;width:{w:.0f}px;height:{h:.0f}px;background-image:url(\'{(MEMES / s["file"]).as_uri()}\');background-repeat:no-repeat;'
                    f'background-size:{c * 100}% {r * 100}%;background-position:calc(mod(var(--f),{c})*{100 / (c - 1):.4f}%) calc(round(down,var(--f)/{c},1)*{100 / (r - 1):.4f}%)"></div>')
@@ -241,7 +253,7 @@ def sprite(name, t0, t1, stacked, place=None):
 def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None, height=None):
     pics = {}
     for i, b in enumerate(beats):                             # no room for the picture means no sound of it either
-        if b["meme"] and (MEMES / "sprites.json").exists(): pics[i] = sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked, place and (lambda *a, b=b: place(*a, (TOP if stacked else 1400) if b["text"] else 0)))
+        if b["meme"] and (MEMES / "sprites.json").exists(): pics[i] = sprite(b["meme"], max(b["h"], b["t0"]), min(b["t1"], b["h"] + (2.2 if "laughing-dog" == b["meme"] or b["meme"].endswith("-cat") else 3.2)), stacked, place and (lambda *a, b=b: place(*a[:4], (TOP if stacked else 1400) if b["text"] else 0, a[4])))
     beats = [dict(b, meme=None) if i in pics and not pics[i] else b for i, b in enumerate(beats)]
     p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have, teaser), shake=[], fx=[], music_choice="none")
     for i, b in enumerate(beats):

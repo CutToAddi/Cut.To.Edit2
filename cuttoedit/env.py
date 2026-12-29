@@ -27,7 +27,7 @@ ENGINE = PKG / "engine"
 PARAKEET_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 PARAKEET_DIR = MODELS / "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 MEMES_URL = "https://github.com/prashdev/Cut.To.Edit/releases/download/meme-pack-1/meme-pack.zip"      # optional: meme pictures and sounds, no songs
-MEMES_SHA = "a5b4906a1f8e8542bfd1d5ed66537e38c35439a1f80e532650b03ed084fda323"
+MEMES_SHA = "83740ac9324f51899076a166394630c6ab883e5bce541af2658164226b68efab"
 MEMES_DIR = USER_TEMPLATES / "gaming-memes" / "memes"
 LANGUAGES_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2"      # optional: Hindi and ~90 more
 LANGUAGES_SHA = "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22"
@@ -89,7 +89,9 @@ def languages_ok():
 
 
 def memes_ok():
-    return (MEMES_DIR / "sprites.json").exists() and (SFX / "meme-vine-boom.wav").exists()
+    try: known = json.loads((MEMES_DIR / "sprites.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return False
+    return {"laughing-dog", "kehna-kya-chahte-ho"} <= set(known) and (SFX / "meme-vine-boom.wav").exists() and (SFX / "meme-dhol.wav").exists()      # an older pack gets the new ones
 
 
 def setup_memes(log=print, file=None):
@@ -107,8 +109,12 @@ def setup_memes(log=print, file=None):
             m = re.fullmatch(r"(memes|sounds)/([\w.-]+)", n)
             if not m or m[2].startswith("."): continue
             to = (MEMES_DIR if m[1] == "memes" else SFX) / m[2]
-            if to.exists(): continue
-            to.parent.mkdir(parents=True, exist_ok=True); part = to.with_name(to.name + ".part"); part.write_bytes(z.read(n)); part.replace(to)
+            data = z.read(n)
+            if m[2] == "sprites.json" and to.exists():          # keep pictures the user added themselves
+                try: data = json.dumps({**json.loads(to.read_text(encoding="utf-8")), **json.loads(data)}, indent=1).encode()
+                except ValueError: pass
+            elif to.exists(): continue
+            to.parent.mkdir(parents=True, exist_ok=True); part = to.with_name(to.name + ".part"); part.write_bytes(data); part.replace(to)
     if not file: zp.unlink()
     log("meme pack ready")
 

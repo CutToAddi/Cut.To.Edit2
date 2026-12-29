@@ -8,6 +8,7 @@ FEELS = dict(
     overconfident=("they were sure of it, and failed", None, None, ["meme-spongebob-fail", "meme-fail", "boing"], None),
     again=("the same mistake once more: quicker, smaller", None, None, ["meme-faah-short", "meme-bone-crack", "meme-bonk", "scratch", "thud"], None),
     disaster=("the biggest fail of the video", "wasted", None, ["meme-gta-wasted-short", "boom"], None),
+    trouble_coming=("everybody can see this will go wrong, except them: use it just BEFORE the fail", None, None, ["meme-dun-dun", "meme-suspense-heartbeat"], None),
     shocked=("the face changes in one instant", "crash_zoom", None, ["meme-vine-boom", "boom"], None),
     fed_up=("out of patience: a hand, an eye roll, a long breath", "crash_zoom", None, ["meme-vine-boom", "boom"], None),
     laughing_at=("laughing at the other one's misery", "push_in", "laughing-dog", None, None),
@@ -22,6 +23,12 @@ FEELS = dict(
     nervous=("one last chance, everybody holds their breath", None, None, ["meme-suspense-heartbeat"], "off"),
     proud=("a win that was hard earned", None, "dancing-cat", ["meme-ding", "ding"], None),
     relieved=("finally over: just look at them", None, None, None, None))
+# Memes people in India know by heart: (pictures, sounds), used first when they speak Hindi or Hinglish. The line said has to fit the feeling.
+DESI = dict(
+    trouble_coming=(["maza-aayega"], ["meme-breaking-news"]), laughing_at=(["akshay-laugh"], []), confused=(["kehna-kya-chahte-ho", "gadbad-hai"], []),
+    fed_up=(["bhai-kya-kar-raha-hai", "utha-le-re-baba"], []), angry=(["control-uday", "sarak-udhar"], []), shocked=(["baburao-shock"], ["meme-serial-drama"]),
+    disappointed=([], ["meme-moye-moye"]), overconfident=([], ["meme-o-bhai-oye"]), again=([], ["meme-re-bhai"]), betrayed=([], ["meme-doglapan", "meme-aadi-aadi"]),
+    smug=([], ["meme-like-a-wow"]), awkward=([], ["meme-jethalal"]), proud=([], ["meme-dhol", "meme-jeet-gaye"]))
 LIMIT = dict(wasted=1, crash_zoom=2, slow_motion=2, push_in=3, meme=2)
 SCORES = dict(relatable="would a viewer send it to one person and say 'this is us'?",
               clear="does a stranger get it in 3 seconds, without knowing the game or place?",
@@ -52,9 +59,9 @@ def choose(angles):
     return best, bad
 
 
-def feel(beats, have, lengths=None):
+def feel(beats, have, lengths=None, taste="global", pictures=("laughing-dog", "dancing-cat")):
     """Turn feelings into choices. What the editor set by hand always wins, and the strongest moments get the big moves first."""
-    lengths = lengths or {}; out = [dict(b) if isinstance(b, dict) else b for b in beats]; said = []; left = dict(LIMIT); shown = set()
+    lengths = lengths or {}; desi = DESI if taste == "indian" else {}; out = [dict(b) if isinstance(b, dict) else b for b in beats]; said = []; left = dict(LIMIT, meme=3 if desi else LIMIT["meme"]); shown = set()
     if any(not isinstance(b, dict) for b in out): return out, said
     used = [b["sound"] for b in out if b.get("sound")]
     for b in out:
@@ -63,16 +70,17 @@ def feel(beats, have, lengths=None):
         if b.get("feel") is not None and b["feel"] not in FEELS: raise ValueError(f"feel must be one of: " + "; ".join(f"{k} ({v[0]})" for k, v in FEELS.items()))
     rank = lambda i: -(out[i]["tension"] if isinstance(out[i].get("tension"), (int, float)) else 6)
     for i in sorted((i for i, b in enumerate(out) if b.get("feel")), key=rank):
-        b = out[i]; _, move, meme, sounds, music = FEELS[b["feel"]]
+        b = out[i]; _, move, meme, sounds, music = FEELS[b["feel"]]; pics, first = desi.get(b["feel"], ([], []))
+        meme = next((m for m in [*pics, *([meme] if meme else [])] if m in pictures and m not in shown), None) if pics or not first or not any(s in have for s in first) else None; sounds = [*first, *(sounds or [])]
         if move and "move" not in b and "speed" not in b and not b.get("hold") and left[move] > 0: b["move"] = move; left[move] -= 1
         if meme and "meme" not in b and meme not in shown and left["meme"] > 0: b["meme"] = meme; shown.add(meme); left["meme"] -= 1
         if music and "music" not in b: b["music"] = music
         if "sound" not in b:
-            try: room = (float(b["end"]) - float(b.get("hit", b["start"]))) / (.5 if b.get("move") == "slow_motion" else 1) + 1
+            try: room = (float(b["end"]) - float(b.get("hit", b["start"]))) / (.5 if b.get("move") == "slow_motion" else 1) + 1.2
             except (KeyError, TypeError, ValueError): room = 9
-            pool = [s for s in sounds or [] if s in have and (lengths.get(s, 0) <= room or s.startswith("meme-gta")) and not (s.startswith("meme-gta") and b.get("move") != "wasted")]
+            pool = [s for s in sounds if s in have and (lengths.get(s, 0) <= room or s.startswith("meme-gta")) and not (s.startswith("meme-gta") and b.get("move") != "wasted")]
             fresh = [s for s in pool if s not in used]
-            b["sound"] = (fresh or ["none"])[0]
+            b["sound"] = "none" if b.get("meme") and "meme-" + b["meme"] in have else (fresh or ["none"])[0]
             if b["sound"] != "none": used.append(b["sound"])
         nxt = out[i + 1] if i + 1 < len(out) else {}
         if nxt.get("feel") == "wrong_word" and "sound" not in beats[i] and float(nxt.get("hit", nxt["start"])) - float(b.get("hit", b["start"])) < 1: b["sound"] = "none"      # nothing may cover the word

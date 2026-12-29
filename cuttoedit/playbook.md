@@ -66,7 +66,9 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 - Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
   inventing a new one. Never write a clever ending line: end on their words or their faces.
 
-**Memes.** The laughing dog, dancing cat, WASTED and about 60 meme sounds are an optional free pack. When `find_reactions` returns
+**Memes.** The laughing dog, dancing cat, WASTED, Indian favourites (Kehna kya chahte ho, Baburao, Control Uday, Moye moye, dhol)
+and about 80 sounds are an optional free pack. Use `memes: "indian"` when the people or the audience speak Hindi or Hinglish: the line
+in the meme answers what just happened. `trouble_coming` goes just before the fail ("abhi maza aayega na bhidu"). When `find_reactions` returns
 `meme_pack`, ask that one question before cutting. Never send the user to look for sounds or folders: one yes installs everything.
 
 **Steps**

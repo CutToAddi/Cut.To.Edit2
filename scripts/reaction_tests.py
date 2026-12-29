@@ -102,6 +102,18 @@ class ReactionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             comedy.feel([beat(0, 3, "fail", feel="sparkly")], have)
 
+    def test_indian_memes_first_when_they_speak_hindi(self):
+        pics = {"laughing-dog", "dancing-cat", *(m for v in comedy.DESI.values() for m in v[0])}; have = {"boom", "ding", "meme-laughing-dog-1", *("meme-" + p for p in pics), *(s for v in comedy.DESI.values() for s in v[1])}
+        raw = [beat(0, 2, "try", feel="trouble_coming"), beat(2, 4, "fail", feel="disappointed"), beat(4, 6, "reaction", feel="confused"), beat(6, 8, "reaction", feel="laughing_at", tension=7),
+               beat(8, 11, "payoff", feel="proud", tension=9)]
+        got, _ = comedy.feel(raw, have, None, "indian", pics)
+        self.assertEqual([b.get("meme") for b in got][:4], ["maza-aayega", None, "kehna-kya-chahte-ho", "akshay-laugh"])       # a win gets the dhol, not a fourth picture
+        self.assertEqual((got[1]["sound"], got[2]["sound"], got[4]["sound"], got[4].get("meme")), ("meme-moye-moye", "none", "meme-dhol", None))
+        world, _ = comedy.feel(raw, have, None, "global", pics)
+        self.assertEqual([b.get("meme") for b in world], [None, None, None, "laughing-dog", "dancing-cat"])
+        none, _ = comedy.feel(raw, {"boom", "ding"}, None, "indian", set())
+        self.assertFalse(any(b.get("meme") for b in none))
+
     def test_every_feeling_works_without_the_meme_pack(self):
         kit = {"boom", "boing", "scratch", "thud", "ding", "sad_trombone"}
         for f in comedy.FEELS:
@@ -121,6 +133,19 @@ class ReactionTests(unittest.TestCase):
         self.assertTrue(z == 2 and k < 1)
         self.assertAlmostEqual(leave, 1)                                        # both corners taken after the cut: leave on the cut
         self.assertEqual(dr.clear_spot([shot(0, 2, "split_both")], [person(.5, .5)], 0, 2, 300, 280, True)[0], 135)
+
+    def test_talking_meme_gets_the_game_area(self):
+        from unittest import mock
+        beats, _, _ = rx.check([beat(0, 4, "fail", hit=3), beat(4, 7, "reaction", meme="kehna-kya-chahte-ho", move="push_in"), beat(7, 9, "reaction", meme="laughing-dog"), beat(9, 12, "payoff")], 20)
+        with mock.patch.object(rx, "talks", side_effect=lambda n: n.startswith("kehna")):
+            ss, _ = self.direct(beats, opening=False)
+        self.assertTrue(all(s["view"].startswith("split") for s in ss if s["beat"] == 1))
+        self.assertTrue(any(s["view"].startswith("full") for s in ss if s["beat"] == 2))
+        mine = [s for s in ss if s["beat"] == 1]
+        left = {t / 2: (.25, .4, .08, 1) for t in range(40)}
+        x, y, z, k = dr.clear_spot(mine, [left], mine[0]["t0"], mine[-1]["t1"], 560, 420, True, 0, True)
+        self.assertEqual((x, k), (260, 1))
+        self.assertLess(y + 420, rx.TOP - 19)
 
     def test_text_moves_off_a_face(self):
         person = lambda x, y: {t / 2: (x, y, .16, 0) for t in range(20)}
@@ -181,17 +206,19 @@ class ReactionTests(unittest.TestCase):
         import zipfile
         p = Path(tmp) / "pack.zip"
         with zipfile.ZipFile(p, "w") as z:
-            for n, x in {"memes/sprites.json": "{}", "sounds/meme-vine-boom.wav": "new", "../evil.txt": "x", "sounds/../../evil.wav": "x", **files}.items(): z.writestr(n, x)
+            for n, x in {"memes/sprites.json": '{"laughing-dog": 2, "kehna-kya-chahte-ho": 2}', "sounds/meme-dhol.wav": "x", "sounds/meme-vine-boom.wav": "new", "../evil.txt": "x", "sounds/../../evil.wav": "x", **files}.items(): z.writestr(n, x)
         return p, hashlib.sha256(p.read_bytes()).hexdigest()
 
     def test_meme_pack_installs_and_keeps_own_files(self):
         from unittest import mock
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "home"; sfx = home / "sfx"; sfx.mkdir(parents=True); (sfx / "meme-ding.wav").write_text("mine")
+            (home / "t" / "memes").mkdir(parents=True); (home / "t" / "memes" / "sprites.json").write_text('{"my-own": 1, "laughing-dog": 1}')
             p, sha = self.pack(tmp, **{"sounds/meme-ding.wav": "theirs"})
             with mock.patch.multiple(env, SFX=sfx, MODELS=home / "models", MEMES_DIR=home / "t" / "memes", MEMES_SHA=sha):
                 self.assertFalse(env.memes_ok()); env.setup_memes(lambda *_: None, p); self.assertTrue(env.memes_ok())
             self.assertEqual((sfx / "meme-ding.wav").read_text(), "mine")
+            self.assertIn("my-own", json.loads((home / "t" / "memes" / "sprites.json").read_text()))
             self.assertEqual(list(Path(tmp).rglob("evil*")), [])
             with mock.patch.multiple(env, SFX=home / "s2", MODELS=home / "models", MEMES_DIR=home / "t2", MEMES_SHA="0"), self.assertRaises(RuntimeError):
                 env.setup_memes(lambda *_: None, p)

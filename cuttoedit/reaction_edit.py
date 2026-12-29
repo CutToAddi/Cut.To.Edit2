@@ -24,7 +24,7 @@ QUESTIONS = dict(
     timing="Does each sound, zoom and text land on the hit, not before it? Is there a beat of quiet before the biggest one?",
     repeat="Does any trick, sound or framing repeat without getting bigger or shorter?",
     ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain? It stops dead, no fade: does it make you want to watch again?")
-SOUNDS = {s for v in comedy.FEELS.values() for s in v[3] or []}
+SOUNDS = {s for v in comedy.FEELS.values() for s in v[3] or []} | {s for v in comedy.DESI.values() for s in v[1]}
 ACTIONS = {"cut_beat", "trim", "change_who", "change_hit", "change_move", "change_sound", "change_text", "change_music", "reorder", "other"}
 
 
@@ -96,7 +96,7 @@ def find(server, video, start, end, limit, face_video, offset, language=None):
         hint = "These words come from an English model. Offer the user the optional language model (564 MB, one time). Only if they agree: setup_cuttoedit(other_languages=True), then call this again."
     memes = None
     if not env.memes_ok() and not (env.HOME / "no_memes").exists():
-        memes = ("Ask the user once, in their words: 'Want the free meme pack? Laughing dog, dancing cat, WASTED and about 60 meme sounds (23 MB, one time).' "
+        memes = ("Ask the user once, in their words: 'Want the free meme pack? Laughing dog, dancing cat, WASTED, Indian favourites like Kehna kya chahte ho and Baburao, and about 80 meme sounds (34 MB, one time).' "
                  "Yes: setup_cuttoedit(meme_pack=True) and wait until it is ready. No: setup_cuttoedit(meme_pack=False). If the download fails, carry on with the built-in sounds.")
     info = dict(video=str(path), **(dict(meme_pack=memes) if memes else {}), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
                 examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
@@ -134,12 +134,13 @@ def pixels(crop, path):
     return [x / W, y / H, w / W, h / H]
 
 
-def build(server, video, story, angles, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, pace, cold_open, dry_run):
+def build(server, video, story, angles, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, pace, cold_open, dry_run, memes="auto"):
     problems = story_check(story)
     angle, weak = comedy.choose(angles)
     problems += weak
     have = {p.stem for p in server.env.SFX.glob("*.wav")}
-    beats, felt = comedy.feel(beats, have, {p.stem: env.duration(p) for p in server.env.SFX.glob("*.wav") if p.stem in SOUNDS}) if isinstance(beats, list) else (beats, [])
+    taste = ("indian" if lines.SPOKEN.get(str(scene)) == "hi" else "global") if memes == "auto" else memes
+    beats, felt = comedy.feel(beats, have, {p.stem: env.duration(p) for p in server.env.SFX.glob("*.wav") if p.stem in SOUNDS}, taste, rx.pictures()) if isinstance(beats, list) else (beats, [])
     scene = server._resolve_file(video, server.VIDEO_EXT, "video")
     face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
     clean, more, notes = rx.check(beats, env.duration(scene))
@@ -188,7 +189,7 @@ def build(server, video, story, angles, beats, song, song_hit, song_start, face_
             mine = [s for s in ss if s["beat"] == i and not s.get("teaser")]
             b["t0"], b["t1"] = mine[0]["t0"], mine[-1]["t1"]
     teaser = sum(s["t1"] - s["t0"] for s in ss if s.get("teaser"))
-    plan = rx.plan(clean, have, None, bool(face), teaser, lambda t0, t1, w, h, text: dr.clear_spot(ss, persons, t0, t1, w, h, bool(face), text),
+    plan = rx.plan(clean, have, None, bool(face), teaser, lambda t0, t1, w, h, text, big: dr.clear_spot(ss, persons, t0, t1, w, h, bool(face), text, big),
                    lambda t0, t1, w, h: dr.text_height(ss, persons, t0, t1, w, h, bool(face)))
     rhythm = dr.measure(ss, plan["sfx"], [o["t0"] + .3 for o in plan["overlays"]])
     win = next((b["h"] for b in reversed(clean) if b["job"] == "payoff"), None)
@@ -291,7 +292,7 @@ def register(server):
     def cut_reaction(video: str, story: dict, angles: list[dict], beats: list[dict], song: str | None = None, song_hit: float | None = None,
                      song_start: float = 0, face_video: str | None = None, offset: float | None = None,
                      scene_crop: str | None = None, face_crop: str | None = None, audio: str = "scene", pace: str = "fast",
-                     cold_open: bool = True, dry_run: bool = False):
+                     cold_open: bool = True, dry_run: bool = False, memes: str = "auto"):
         """Direct and cut a reaction video. You decide the story; the camera changes, close-ups, dead-time cuts, cold open, sounds and
         song timing follow from it.
         story: {"want", "obstacle", "turn", "payoff"}, one plain sentence each.
@@ -302,19 +303,23 @@ def register(server):
         moment it lands. job: hook, setup, try, fail, reaction, payoff, breather. tension 0-10 sets how fast the shots change and must peak
         at the payoff. who: left, right or both = the face that makes this moment; leave out to follow whoever is livelier.
         feel: what that person feels; it picks the zoom, meme, sound and music stop, so prefer it to setting them by hand: disappointed,
-        overconfident, again, disaster, shocked, fed_up, laughing_at, laughing_together, betrayed, awkward, blank, smug, confused, wrong_word (put the word in text as it sounded), angry, nervous, proud, relieved.
+        overconfident, again, disaster, shocked, fed_up, laughing_at, laughing_together, betrayed, awkward, blank, smug, confused, trouble_coming (just before the fail), wrong_word (put the word in text as it sounded), angry, nervous, proud, relieved.
         Set by hand only to override. move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
         hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
-        meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed; its own sound plays with it, even when sound is "none").
+        memes: "indian" for people who speak Hindi or Hinglish or an Indian audience, "global" otherwise; auto follows the language heard.
+        meme (laughing-dog, dancing-cat, boxing-cat, and Indian ones: akshay-laugh, bhai-kya-kar-raha-hai, control-uday, gadbad-hai,
+        kehna-kya-chahte-ho, baburao-shock, maza-aayega, sarak-udhar, utha-le-re-baba, if that pack is installed; its own sound plays with it, even when sound is "none").
         song_hit = second of the song that must land on the payoff. pace: fast or calm. Crops are "w:h:x:y" in pixels.
         Then call review_reaction. May return a pending task_id."""
         if audio not in ("scene", "face") or pace not in dr.PACE:
             raise ValueError("audio must be scene or face; pace must be fast or calm")
+        if memes not in ("auto", "indian", "global"):
+            raise ValueError("memes must be auto, indian or global")
         for crop in (scene_crop, face_crop):
             if crop and (crop.count(":") != 3 or not all(p.isdigit() for p in crop.split(":"))):
                 raise ValueError('Crops look like "940:888:110:882"')
         return server._bounded("directing the cut", build, server, video, story, angles, beats, song, song_hit, song_start, face_video,
-                               offset, scene_crop, face_crop, audio, pace, cold_open, dry_run)
+                               offset, scene_crop, face_crop, audio, pace, cold_open, dry_run, memes)
 
     @server.mcp.tool()
     def review_reaction(project_id: str, findings: list[dict] | None = None):
