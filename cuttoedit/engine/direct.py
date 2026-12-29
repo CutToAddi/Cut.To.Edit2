@@ -311,7 +311,7 @@ def text_height(ss, persons, t0, t1, w, h, stacked):
     usual = rx.TOP if stacked else 1400
     for y in (usual, usual + 130, usual + 260, usual + 390):
         if y + h / 2 > 1540: break                                                # Instagram's own text starts here
-        if not any(on_face(ss, persons, stacked, t, (rx.W - w) / 2, y - h / 2, w, h, False) for t in np.arange(t0, t1, .1)): return y
+        if not any(on_face(ss, persons, stacked, t, (rx.W - w) / 2, y - h / 2, w, h, False) for t in np.arange(t0 + .04, t1, .1)): return y
     return usual
 
 
@@ -322,7 +322,7 @@ def clear_spot(ss, persons, t0, t1, w, h, stacked, text=0, big=False):
     hit = lambda x, y, t, w, h: (text and y < text + 70 and y + h > text - 55) or on_face(ss, persons, stacked, t, x, y, w, h)
     best = None
     for x, y, k in spots:
-        until = next((t for t in np.arange(t0, t1, .1) if hit(x, y, t, w * k, h * k)), t1)
+        until = next((t for t in np.arange(t0 + .04, t1, .1) if hit(x, y, t, w * k, h * k)), t1)
         if until >= t1 - 1e-6: return x, y, t1, k
         cut = max([s["t1"] for s in ss if s["t1"] <= until + .101] or [t0]) if until > t0 else t0       # leave on a cut, not in the middle of a shot
         cut = cut if cut - t0 >= .6 else until

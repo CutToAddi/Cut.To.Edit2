@@ -147,6 +147,13 @@ class ReactionTests(unittest.TestCase):
         self.assertEqual((x, k), (260, 1))
         self.assertLess(y + 420, rx.TOP - 19)
 
+    def test_meme_on_a_cut_ignores_the_shot_before(self):
+        shot = lambda a, z, view: dict(t0=a, t1=z, start=a, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
+        faces = [{t / 2: (.3, .35, .16, 0) for t in range(20)}, {t / 2: (.7, .35, .16, 0) for t in range(20)}]
+        for early in (0, 1e-9, .017, .034):
+            x, y, until, k = dr.clear_spot([shot(0, 2, "full_both"), shot(2, 4, "split_close")], faces, 2 - early, 3.3, 560, 420, True, 0, True)
+            self.assertEqual((x, until, k), (260, 3.3, 1))
+
     def test_text_moves_off_a_face(self):
         person = lambda x, y: {t / 2: (x, y, .16, 0) for t in range(20)}
         shot = lambda view: dict(t0=0, t1=2, start=0, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
