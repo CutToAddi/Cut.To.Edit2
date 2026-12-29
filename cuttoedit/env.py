@@ -3,7 +3,7 @@
 # copy, redistribute, sell or publish modified versions of this code without written permission.
 """Paths, tool discovery and one-time setup (models, ffmpeg, browser, SFX kit).
 Everything heavy lives in ~/.cuttoedit so the package itself stays small."""
-import os, sys, shutil, subprocess, tarfile, urllib.request, re, json
+import hashlib, os, sys, shutil, subprocess, tarfile, urllib.request, re, json, zipfile
 from pathlib import Path
 
 def _home():
@@ -39,6 +39,12 @@ def sfx_path(name):
 
 PARAKEET_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 PARAKEET_DIR = MODELS / "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+MEMES_URL = "https://github.com/prashdev/Cut.To.Edit/releases/download/meme-pack-1/meme-pack.zip"      # optional: meme pictures and sounds, no songs
+MEMES_SHA = "83740ac9324f51899076a166394630c6ab883e5bce541af2658164226b68efab"
+MEMES_DIR = USER_TEMPLATES / "gaming-memes" / "memes"
+LANGUAGES_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2"      # optional: Hindi and ~90 more
+LANGUAGES_SHA = "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22"
+LANGUAGES_DIR = MODELS / "sherpa-onnx-whisper-turbo"
 SEG_URL = "https://registry.npmjs.org/@mediapipe/selfie_segmentation/-/selfie_segmentation-0.1.1675465747.tgz"
 SEG_MODEL = MODELS / "selfie_segmentation.tflite"
 FACE_URL = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
@@ -83,10 +89,62 @@ def status():
         "ffmpeg": bool(ffmpeg()),
         "speech_model": (PARAKEET_DIR / "encoder.int8.onnx").exists(),
         "segmentation_model": SEG_MODEL.exists(),
+        "other_languages": languages_ok(),
+        "meme_pack": memes_ok(),
         "sfx_kit": (SFX / "thud.wav").exists(),
         "browser": _browser_ok(),
         "home": str(HOME),
     }
+
+
+def languages_ok():
+    return all((LANGUAGES_DIR / f"turbo-{n}").exists() for n in ("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"))
+
+
+def memes_ok():
+    try: known = json.loads((MEMES_DIR / "sprites.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError): return False
+    return {"laughing-dog", "kehna-kya-chahte-ho"} <= set(known) and (SFX / "meme-vine-boom.wav").exists() and (SFX / "meme-dhol.wav").exists()      # an older pack gets the new ones
+
+
+def setup_memes(log=print, file=None):
+    """The optional meme pack: pictures and sounds land where every style finds them. Files the user already has are kept."""
+    if memes_ok(): return
+    MODELS.mkdir(parents=True, exist_ok=True); zp = Path(file) if file else MODELS / "meme-pack.zip"
+    if not file:
+        try: _download(MEMES_URL, zp, log)
+        except Exception as e: raise RuntimeError("The meme pack could not be downloaded. Editing works without it, with the built-in sounds.") from e
+    if hashlib.sha256(zp.read_bytes()).hexdigest() != MEMES_SHA:
+        if not file: zp.unlink()
+        raise RuntimeError("The meme pack did not download correctly. Please try again.")
+    with zipfile.ZipFile(zp) as z:
+        for n in z.namelist():
+            m = re.fullmatch(r"(memes|sounds)/([\w.-]+)", n)
+            if not m or m[2].startswith("."): continue
+            to = (MEMES_DIR if m[1] == "memes" else SFX) / m[2]
+            data = z.read(n)
+            if m[2] == "sprites.json" and to.exists():          # keep pictures the user added themselves
+                try: data = json.dumps({**json.loads(to.read_text(encoding="utf-8")), **json.loads(data)}, indent=1).encode()
+                except ValueError: pass
+            elif to.exists(): continue
+            to.parent.mkdir(parents=True, exist_ok=True); part = to.with_name(to.name + ".part"); part.write_bytes(data); part.replace(to)
+    if not file: zp.unlink()
+    log("meme pack ready")
+
+
+def setup_languages(log=print):
+    """The optional speech model for Hindi and other languages. Never downloaded unless the user agreed."""
+    if languages_ok(): return
+    MODELS.mkdir(parents=True, exist_ok=True); tb = MODELS / "languages.tar.bz2"
+    if not tb.exists(): _download(LANGUAGES_URL, tb, log)
+    h = hashlib.sha256()
+    with open(tb, "rb") as f:
+        for part in iter(lambda: f.read(1 << 20), b""): h.update(part)
+    if h.hexdigest() != LANGUAGES_SHA:
+        tb.unlink(); raise RuntimeError("The language model did not download correctly. Please try again.")
+    log("unpacking language model ...")
+    with tarfile.open(tb) as t: t.extractall(MODELS, filter="data")
+    tb.unlink()
 
 
 def _browser_ok():

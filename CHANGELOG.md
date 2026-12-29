@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.10.0 (2026-12-29): Gaming Memes and reaction editing
+
+Give Cut To Edit your gameplay and camera recordings and ask for a Gaming Memes preview. Add reference reels if you have them.
+
+- Sync both recordings by sound, select attempts and frame reactions automatically.
+- Preview slow motion, WASTED, captions, noise reduction, music and meme sounds. Review the chosen moments and ending before export.
+- Use the built-in Gaming Memes style with 14 songs and 61 sounds. The first automatic preview downloads a speech cleanup model.
+- Includes 89 MCP tools across Claude, Codex and Antigravity. The three Gaming Memes tools are `gaming_memes_preview`, `gaming_memes` and `direct_gaming_edit`.
+
+### Reaction editing
+
+- Give raw gaming, couple or vlog footage and get a directed Reel. No editing knowledge or feedback needed.
+- `find_reactions` finds the moments and lines up a second camera by sound.
+- `cut_reaction` starts from a story and its tension, then works out camera changes, close-ups, dead-time cuts, a cold open, sounds and
+  where the song stops and lands.
+- A sense of humour: the AI must find a truth viewers recognise and compare three ideas before it cuts. It learns from 13 approved videos
+  and 11 rejected ideas with the reasons.
+- Feelings instead of effects: name what a person feels in a beat (fed up, betrayed, smug) and the zoom, meme, sound and music stop follow.
+- It listens for funny lines: a wrong word among repeated ones, and the line just before a laugh. The slip goes on screen, big. The tool warns
+  when a cut loses one. `language="hi"` understands Hindi and Hinglish with an optional 564 MB model, downloaded only when
+  the user agrees. Lines come back in Roman letters.
+- Texts move down when they would cover a face.
+- Optional meme pack: one yes in the chat installs the laughing dog, dancing cat, WASTED, nine Indian meme pictures and about 80
+  sounds. No songs, no folders. For Hindi and Hinglish videos the Indian ones are chosen first, matched to the feeling.
+- Captions that sound machine-written, too long or too many are flagged.
+- `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
+- Memes bring their own sound: the laughing dog laughs. The song steps back while it plays.
+- Endings keep only the strongest stretch of the last look and leave soon after the win.
+- Reaction videos stop dead instead of fading out, so they loop. The faint dot grid over the footage is off (`dot_grid: 0` works in any plan).
+- New Reaction & Gaming style, taught by three finished Reels taken apart and 19 single decisions.
+
 ## 2.9.1 (2026-12-21): Google Antigravity support
 
 [Connect Cut To Edit to Google Antigravity](https://cuttoedit.netlify.app/?app=antigravity#install), share your footage and a reference, then say **Make mine like this.**
