@@ -19,7 +19,7 @@ class GamingMemes(unittest.TestCase):
         self.assertEqual(len(card["songs"]), 14)
         for song in card["songs"]:
             self.assertTrue((env.GAMING / "music" / (song["file"] + ".mp3")).is_file())
-        self.assertEqual(len(card["sounds"]), 61)
+        self.assertEqual(len(card["sounds"]), 83)
         for cue in card["sounds"]:
             self.assertTrue(env.sfx_path(cue).is_file())
         self.assertEqual(env.sfx_path("meme-pew").parent.name, "extra")

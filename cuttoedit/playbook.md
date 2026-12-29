@@ -37,7 +37,8 @@ Wait for the user to explicitly approve the displayed storyboard. Call approve_a
 
 ## Reaction editing (gaming, couples, friends, fails, funny vlogs)
 
-For a Gaming Memes preview with separate gameplay and camera files, use gaming_memes_preview first and show its result for review. Use the following workflow for other reaction projects.
+For raw gameplay and a reaction camera use this workflow: the story and the jokes come first. When the user asks for a quick draft, or the AI
+cannot look at pictures, `gaming_memes_preview` makes one automatically.
 Use this instead of the explainer rules when people react to something and nobody is presenting. The user may know nothing about
 editing. Never ask them to choose effects. Ask at most: which files, any song, and what made them laugh. The craft is your job.
 
@@ -68,10 +69,9 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 - Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
   inventing a new one. Never write a clever ending line: end on their words or their faces.
 
-**Memes.** The laughing dog, dancing cat, WASTED, Indian favourites (Kehna kya chahte ho, Baburao, Control Uday, Moye moye, dhol)
-and about 80 sounds are an optional free pack. Use `memes: "indian"` when the people or the audience speak Hindi or Hinglish: the line
-in the meme answers what just happened. `trouble_coming` goes just before the fail ("abhi maza aayega na bhidu"). When `find_reactions` returns
-`meme_pack`, ask that one question before cutting. Never send the user to look for sounds or folders: one yes installs everything.
+**Memes.** Built in: laughing dog, dancing cat, WASTED, Indian favourites (Kehna kya chahte ho, Baburao, Control Uday, Moye moye, dhol)
+and about 80 sounds. Use `memes: "indian"` when the people or the audience speak Hindi or Hinglish: the line in the meme answers what
+just happened. `trouble_coming` goes just before the fail ("abhi maza aayega na bhidu"). Never send the user to look for sounds.
 
 **Steps**
 1. `find_reactions` with the footage (and `face_video` if there is a second camera; they are lined up for you). Study the three
@@ -270,7 +270,8 @@ Every edit should start from a template. Put `"template": "<id>"` at the top of 
 fonts, caption style, big-word style, grade, lens, layout, transitions and music mood. Anything you set yourself overrides it
 (e.g. `"theme": {"accent": "#00c2ff"}` for brand colours, `"theme": {"capsFont": "MyFont"}` for a font added with `add_font`).
 
-**Gaming Memes** — With raw gameplay and a separate reaction camera, call gaming_memes_preview(game, camera, references) first.
+**Gaming Memes** — With raw gameplay and a separate reaction camera follow 'Reaction editing' (find_reactions, cut_reaction, review_reaction): it uses the same memes and finds the falls too.
+For a quick automatic draft, or when the user supplies reference reels, call gaming_memes_preview(game, camera, references).
 Use any supplied local reference files. The preset also works without references. Poll check_task and show the private preview.
 Review the detected sync, words, player focus, misses and ending before approval. Ask only for missing recordings or ambiguous sync.
 For manual projects or a custom soundtrack use the controls below.
@@ -292,7 +293,7 @@ Pass the returned plan to storyboard, fix and get approval before render. Leave 
 How to choose (say why in one line, offer one alternative):
 | Script feels like… | Template |
 | --- | --- |
-| co-op gameplay, face camera, funny fails and retries | gaming-memes |
+| co-op gameplay, face camera, funny fails and retries | reaction (follow 'Reaction editing'); gaming-memes for a quick automatic draft |
 | explainer WITH a presenter and real footage: places, local stories, science, civic / social topics, facts and figures | infotainment |
 | product / app / AI tool launch, SaaS, agency or service promo, founder announcement | premium-launch |
 | tech / AI news, explainers with screen recordings, screenshots or proof to show | split-screen |

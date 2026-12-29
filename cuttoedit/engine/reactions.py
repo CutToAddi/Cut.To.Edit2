@@ -86,6 +86,21 @@ def listen(path, start=0, end=None, limit=24):
     return [dict(t=round(m["t"], 2), from_=round(m["t0"], 2), to=round(m["t1"], 2), heard=m["kinds"], score=round(m["score"], 2)) for m in out]
 
 
+def falls(path, start, end, most=1800):
+    """-> [{t, back, view}] where the game went black for a moment and came back: usually a fall and a restart. view = the half of a split screen."""
+    from cuttoedit.engine.gaming_auto import decode
+    from cuttoedit.engine.gaming_director import detect
+    length = min(end - start, most); raw = decode(path, "-an", "-vf", "fps=20,scale=64:36:flags=fast_bilinear,format=gray", "-f", "rawvideo", start=start, length=length)
+    f = np.frombuffer(raw[:len(raw) // 2304 * 2304], np.uint8).reshape(-1, 36, 64); v = _pcm(path, start, length, sr=2000); n = min(len(f), len(v) // 100); out = []
+    if n < 60: return out
+    f = f[:n]; rms = np.sqrt((v[:n * 100].reshape(-1, 100) ** 2).mean(1)); half = {"left": f[:, 3:33, :32], "right": f[:, 3:33, 32:]}
+    for view, other in (("left", "right"), ("right", "left"), ("full", None)):
+        x = f[:, 3:33] if other is None else half[view]; move = np.r_[0., np.abs(np.diff(x[:, ::3, ::3].astype(np.int16), axis=0)).mean((1, 2))]
+        for e in detect(x.mean((1, 2)), np.full(n, 100.) if other is None else half[other].mean((1, 2)), move, rms)[0]:
+            if not any(abs(e["t"] + start - o["t"]) < 1 for o in out): out.append(dict(t=round(start + e["t"], 2), back=round(start + e["end"], 2), view=view))
+    return sorted(out, key=lambda e: e["t"])
+
+
 # ------------------------------------------------------------------ deciding
 def _num(v, name, lo, hi):
     try: v = float(v)
@@ -218,7 +233,7 @@ def overlay(t0, t1, text, color, y=TOP, big=False):
         f"font:700 {size}px/1.17 'Avenir Next','Montserrat','Inter Tight',sans-serif\">{rows}</div></div>"))
 
 
-MEMES = env.USER_TEMPLATES / "gaming-memes" / "memes"         # optional pack the user can add
+MEMES = env.GAMING / "memes"         # built in: pictures and lines that talk back
 
 
 def picture(t0, t1, body):

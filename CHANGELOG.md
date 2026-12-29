@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.1 (2026-12-29): Indian memes, and funnier edits for everyone
+
+- 22 Indian memes are built in: nine pictures (Kehna kya chahte ho, Baburao, Control Uday and others) and 13 sounds (Moye moye, dhol, shehnai and others).
+  They are chosen by feeling for Hindi and Hinglish videos, big over the game with the face below.
+- Reaction editing now uses the built-in memes for everyone. Before, a new user got its choices without the pictures and sounds.
+- `find_reactions` also lists falls and restarts, found with the Gaming Memes detector.
+- Raw gameplay starts with the story-first reaction workflow. The Gaming Memes preview stays for quick drafts and reference reels.
+- The separate meme pack download is gone. Nothing extra to install.
+
 ## 2.10.0 (2026-12-29): Gaming Memes and reaction editing
 
 Give Cut To Edit your gameplay and camera recordings and ask for a Gaming Memes preview. Add reference reels if you have them.
@@ -22,8 +31,6 @@ Give Cut To Edit your gameplay and camera recordings and ask for a Gaming Memes 
   when a cut loses one. `language="hi"` understands Hindi and Hinglish with an optional 564 MB model, downloaded only when
   the user agrees. Lines come back in Roman letters.
 - Texts move down when they would cover a face.
-- Optional meme pack: one yes in the chat installs the laughing dog, dancing cat, WASTED, nine Indian meme pictures and about 80
-  sounds. No songs, no folders. For Hindi and Hinglish videos the Indian ones are chosen first, matched to the feeling.
 - Captions that sound machine-written, too long or too many are flagged.
 - `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
 - Memes bring their own sound: the laughing dog laughs. The song steps back while it plays.
