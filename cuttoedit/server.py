@@ -306,18 +306,25 @@ def _plan_arg(d, plan, note="plan from the AI"):
 SETUP = {"running": False, "log": [], "error": None}
 
 @mcp.tool()
-def setup_cuttoedit(other_languages: bool = False) -> str:
+def setup_cuttoedit(other_languages: bool = False, meme_pack: bool | None = None) -> str:
     """One-time setup on this computer: downloads the speech and person-cutout models (~700 MB), a headless
     browser for graphics, and builds the sound-effects kit. Runs in the background: call it again every ~30 s
     until it reports ready:true (tell the user it can take 5-30 minutes on a slow connection).
-    other_languages=true adds the optional speech model for Hindi, Hinglish and ~90 more languages (564 MB): only after the user agreed."""
+    other_languages=true adds the optional speech model for Hindi, Hinglish and ~90 more languages (564 MB): only after the user agreed.
+    meme_pack=true adds meme pictures and sounds (laughing dog, dancing cat, WASTED and about 60 sounds, no songs, 23 MB) after the user said yes;
+    meme_pack=false remembers that they said no."""
     st = env.status()
-    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser")) and (not other_languages or st["other_languages"])
+    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser")) and (not other_languages or st["other_languages"]) and (not meme_pack or st["meme_pack"])
+    if meme_pack is not None:
+        env.HOME.mkdir(parents=True, exist_ok=True)
+        if meme_pack: (env.HOME / "no_memes").unlink(missing_ok=True)
+        else: (env.HOME / "no_memes").touch()
     if not ready and not SETUP["running"]:
         SETUP.update(running=True, error=None)
         def go():
             try:
                 env.setup(log=SETUP["log"].append)
+                if meme_pack: env.setup_memes(log=SETUP["log"].append)
                 if other_languages: env.setup_languages(log=SETUP["log"].append)
             except Exception as e: SETUP["error"] = str(e)[-2000:]
             SETUP["running"] = False

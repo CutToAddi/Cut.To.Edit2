@@ -94,7 +94,11 @@ def find(server, video, start, end, limit, face_video, offset, language=None):
     hint = None
     if language and language != "en" and not env.languages_ok():
         hint = "These words come from an English model. Offer the user the optional language model (564 MB, one time). Only if they agree: setup_cuttoedit(other_languages=True), then call this again."
-    info = dict(video=str(path), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
+    memes = None
+    if not env.memes_ok() and not (env.HOME / "no_memes").exists():
+        memes = ("Ask the user once, in their words: 'Want the free meme pack? Laughing dog, dancing cat, WASTED and about 60 meme sounds (23 MB, one time).' "
+                 "Yes: setup_cuttoedit(meme_pack=True) and wait until it is ready. No: setup_cuttoedit(meme_pack=False). If the download fails, carry on with the built-in sounds.")
+    info = dict(video=str(path), **(dict(meme_pack=memes) if memes else {}), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
                 examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
         "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
         "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "

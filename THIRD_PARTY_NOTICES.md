@@ -42,6 +42,11 @@ The music, sound effects, templates, graphics engine, icons and website are orig
 Film Entertainment. They are covered by the Cut To Edit licence. The music and sound effects are made
 with code at render time and carry no third-party rights.
 
+## Optional meme pack (not part of this repository)
+
+The meme pack is a separate download that the user chooses in the chat. Its pictures and sounds are well-known internet memes made by
+other people. They belong to their owners and are not covered by the Cut To Edit licence. The pack contains no songs.
+
 No third-party logos are included. Product names such as Claude, ChatGPT, Codex, Instagram, YouTube
 and TikTok are trademarks of their owners. They are used only to describe compatibility.
 

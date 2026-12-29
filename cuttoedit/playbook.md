@@ -66,6 +66,9 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 - Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
   inventing a new one. Never write a clever ending line: end on their words or their faces.
 
+**Memes.** The laughing dog, dancing cat, WASTED and about 60 meme sounds are an optional free pack. When `find_reactions` returns
+`meme_pack`, ask that one question before cutting. Never send the user to look for sounds or folders: one yes installs everything.
+
 **Steps**
 1. `find_reactions` with the footage (and `face_video` if there is a second camera; they are lined up for you). Study the three
    whole Reels it returns: note why each cut happens. Then look again at a narrow range around the best story.

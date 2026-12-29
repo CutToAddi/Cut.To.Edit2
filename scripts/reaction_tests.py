@@ -176,6 +176,29 @@ class ReactionTests(unittest.TestCase):
         self.assertGreaterEqual(len(got), 3)
         self.assertTrue(all(z - a <= 5.6 for a, z in got))
 
+    def pack(self, tmp, **files):
+        import hashlib
+        import zipfile
+        p = Path(tmp) / "pack.zip"
+        with zipfile.ZipFile(p, "w") as z:
+            for n, x in {"memes/sprites.json": "{}", "sounds/meme-vine-boom.wav": "new", "../evil.txt": "x", "sounds/../../evil.wav": "x", **files}.items(): z.writestr(n, x)
+        return p, hashlib.sha256(p.read_bytes()).hexdigest()
+
+    def test_meme_pack_installs_and_keeps_own_files(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"; sfx = home / "sfx"; sfx.mkdir(parents=True); (sfx / "meme-ding.wav").write_text("mine")
+            p, sha = self.pack(tmp, **{"sounds/meme-ding.wav": "theirs"})
+            with mock.patch.multiple(env, SFX=sfx, MODELS=home / "models", MEMES_DIR=home / "t" / "memes", MEMES_SHA=sha):
+                self.assertFalse(env.memes_ok()); env.setup_memes(lambda *_: None, p); self.assertTrue(env.memes_ok())
+            self.assertEqual((sfx / "meme-ding.wav").read_text(), "mine")
+            self.assertEqual(list(Path(tmp).rglob("evil*")), [])
+            with mock.patch.multiple(env, SFX=home / "s2", MODELS=home / "models", MEMES_DIR=home / "t2", MEMES_SHA="0"), self.assertRaises(RuntimeError):
+                env.setup_memes(lambda *_: None, p)
+            with mock.patch.multiple(env, SFX=home / "s2", MODELS=home / "models", MEMES_DIR=home / "t2"), mock.patch.object(env, "_download", side_effect=OSError), \
+                    self.assertRaisesRegex(RuntimeError, "works without it"):
+                env.setup_memes(lambda *_: None)
+
     def test_language_model_is_never_fetched_without_asking(self):
         from unittest import mock
         with mock.patch.object(env, "languages_ok", return_value=False), mock.patch.object(env, "_download") as got, \

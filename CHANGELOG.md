@@ -13,6 +13,7 @@
   when a cut loses one. `language="hi"` understands Hindi and Hinglish with an optional 564 MB model, downloaded only when
   the user agrees. Lines come back in Roman letters.
 - Texts move down when they would cover a face.
+- Optional meme pack: one yes in the chat installs the laughing dog, dancing cat, WASTED and about 60 meme sounds. No songs, no folders.
 - Captions that sound machine-written, too long or too many are flagged.
 - `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
 - Memes bring their own sound: the laughing dog laughs. The song steps back while it plays.
