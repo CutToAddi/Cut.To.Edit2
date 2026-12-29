@@ -91,6 +91,12 @@ class JourneyTests(unittest.TestCase):
             subprocess.run([env.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=3", "-f", "lavfi", "-i", "color=blue:s=320x180:r=30:d=3", "-filter_complex", "concat=n=2", str(both)], check=True)
             self.assertAlmostEqual(jy.look(both)["already_cut_at"][0], 3, delta=.3)
 
+    def test_hidden_cut_with_the_same_colours(self):
+        a = np.zeros((90, 160, 3), np.uint8); a[:, :80] = (40, 60, 200); a[:, 80:] = (200, 190, 180); b = a[:, ::-1].copy(); b[:30] = (30, 30, 30)
+        pan = [np.roll(a, k * 2, 1) for k in range(8)]
+        self.assertEqual(jy.jumps(pan), [])
+        self.assertEqual(jy.jumps(pan + [np.roll(b, k * 2, 1) for k in range(8)]), [8])
+
     def test_title_is_escaped(self):
         self.assertNotIn("<script", jy.title(0, 1, "<script>")["html"])
 

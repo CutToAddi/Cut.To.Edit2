@@ -30,7 +30,10 @@ def jumps(frames):
     """Positions where a hard cut sits inside footage that was already edited."""
     h = [cv2.normalize(cv2.calcHist([cv2.cvtColor(f, cv2.COLOR_BGR2HSV)], [0, 1], None, [12, 6], [0, 180, 0, 256]), None, 1, 0, cv2.NORM_L1) for f in frames]
     d = np.array([cv2.compareHist(a, b, cv2.HISTCMP_BHATTACHARYYA) for a, b in zip(h, h[1:])]); usual = float(np.median(d)) if len(d) else 0
-    return [i + 1 for i, x in enumerate(d) if x > .42 and x > usual * 2.5]
+    g = [cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (24, 42), interpolation=cv2.INTER_AREA).astype(float) for f in frames]      # same colours, another picture
+    far = np.array([np.abs(a - b).mean() for a, b in zip(g, g[1:])]); like = np.array([np.corrcoef(a.ravel() + 1e-6 * np.arange(a.size), b.ravel() + 1e-6 * np.arange(b.size))[0, 1] for a, b in zip(g, g[1:])])
+    near = lambda i: float(np.median(np.r_[far[max(0, i - 4):i], far[i + 1:i + 5], 0]))
+    return [i + 1 for i, x in enumerate(d) if (x > .42 and x > usual * 2.5) or (far[i] > 32 and like[i] < .45 and x > .2 and far[i] > 1.8 * near(i))]
 
 
 def look(path, detector=None, most=5):
