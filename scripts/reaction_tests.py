@@ -127,6 +127,17 @@ class ReactionTests(unittest.TestCase):
         for t in reaction_edit.humour()["captions"]["good"]:
             self.assertEqual(comedy.captions(clean(t)), [])
 
+    def test_loud_chorus_stays_under_voices(self):
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            song, out = Path(tmp) / "s.wav", Path(tmp) / "m.wav"
+            t = np.arange(48000 * 20) / 48000
+            x = np.sin(2 * np.pi * 300 * t) * np.where(t < 15, .05, .9)                  # quiet verse, loud chorus
+            with wave.open(str(song), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes((x * 32767).astype(np.int16).tobytes())
+            rx.music(song, [(0, 3, 16)], 3, out)
+            self.assertLess(20 * np.log10(np.sqrt((rx._pcm(out, ch=2)[4000:-4000] ** 2).mean())), -23)
+
     def direct(self, beats, **k):
         left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}
         right = {t / 2: (.7, .4, .08, 5) for t in range(0, 40)}

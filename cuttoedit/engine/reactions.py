@@ -276,6 +276,7 @@ def music(song, cues, length, out, dips=()):
     for a, z, s in cues:
         i, n = int(a * sr), int((min(z, length) - a) * sr); p = x[int(s * sr):int(s * sr) + n] * g
         if not len(p): continue
+        p = p * min(1, 10 ** (-24 / 20) / max(1e-6, float(np.sqrt((p ** 2).mean()))))      # a loud chorus stays under the voices too
         p = p.copy(); f = min(len(p), int(.03 * sr)); q = min(len(p), 1440)
         p[-f:] *= np.linspace(1, 0, f)[:, None]; p[:q] *= np.linspace(0, 1, q)[:, None]; m[i:i + len(p)] += p[:len(m) - i]
     v = np.ones(int(length * 20) + 3, np.float32)            # step back where a real laugh or line is the joke
