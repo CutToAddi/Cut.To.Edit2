@@ -208,30 +208,28 @@ class ReactionTests(unittest.TestCase):
         self.assertGreaterEqual(len(got), 3)
         self.assertTrue(all(z - a <= 5.6 for a, z in got))
 
-    def pack(self, tmp, **files):
-        import hashlib
-        import zipfile
-        p = Path(tmp) / "pack.zip"
-        with zipfile.ZipFile(p, "w") as z:
-            for n, x in {"memes/sprites.json": '{"laughing-dog": 2, "kehna-kya-chahte-ho": 2}', "sounds/meme-dhol.wav": "x", "sounds/meme-vine-boom.wav": "new", "../evil.txt": "x", "sounds/../../evil.wav": "x", **files}.items(): z.writestr(n, x)
-        return p, hashlib.sha256(p.read_bytes()).hexdigest()
-
-    def test_meme_pack_installs_and_keeps_own_files(self):
+    def test_memes_are_built_in_for_a_new_user(self):
         from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(env, "SFX", Path(tmp)):
+            have = env.sfx_names(); pics = rx.pictures()
+            self.assertTrue(all((rx.MEMES / v["file"]).is_file() for v in json.loads((rx.MEMES / "sprites.json").read_text()).values()))
+            for taste, meme in (("global", "laughing-dog"), ("indian", "akshay-laugh")):
+                raw, _ = comedy.feel([beat(0, 3, "reaction", feel="laughing_at"), beat(3, 6, "fail", feel="disaster"), beat(6, 9, "payoff")], have, None, taste, pics)
+                p = rx.plan(rx.check(raw, 20)[0], have); html = " ".join(o["html"] for o in p["overlays"])
+                self.assertIn(meme + ".webp", html); self.assertIn("wasted.png", html)
+                self.assertEqual([s["type"].removesuffix("-1") for s in p["sfx"]][:2], ["meme-" + meme, "meme-gta-wasted-short"])
+                self.assertTrue(all(env.sfx_path(s["type"]).is_file() for s in p["sfx"] if s["type"].startswith("meme-")))
+            for memes, sounds in comedy.DESI.values():
+                self.assertTrue(set(memes) <= pics and set(sounds) <= have and all("meme-" + m in have for m in memes))
+
+    def test_finds_falls_in_one_half_of_the_screen(self):
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp) / "home"; sfx = home / "sfx"; sfx.mkdir(parents=True); (sfx / "meme-ding.wav").write_text("mine")
-            (home / "t" / "memes").mkdir(parents=True); (home / "t" / "memes" / "sprites.json").write_text('{"my-own": 1, "laughing-dog": 1}')
-            p, sha = self.pack(tmp, **{"sounds/meme-ding.wav": "theirs"})
-            with mock.patch.multiple(env, SFX=sfx, MODELS=home / "models", MEMES_DIR=home / "t" / "memes", MEMES_SHA=sha):
-                self.assertFalse(env.memes_ok()); env.setup_memes(lambda *_: None, p); self.assertTrue(env.memes_ok())
-            self.assertEqual((sfx / "meme-ding.wav").read_text(), "mine")
-            self.assertIn("my-own", json.loads((home / "t" / "memes" / "sprites.json").read_text()))
-            self.assertEqual(list(Path(tmp).rglob("evil*")), [])
-            with mock.patch.multiple(env, SFX=home / "s2", MODELS=home / "models", MEMES_DIR=home / "t2", MEMES_SHA="0"), self.assertRaises(RuntimeError):
-                env.setup_memes(lambda *_: None, p)
-            with mock.patch.multiple(env, SFX=home / "s2", MODELS=home / "models", MEMES_DIR=home / "t2"), mock.patch.object(env, "_download", side_effect=OSError), \
-                    self.assertRaisesRegex(RuntimeError, "works without it"):
-                env.setup_memes(lambda *_: None)
+            src = Path(tmp) / "g.mp4"
+            subprocess.run([env.ffmpeg(), "-v", "error", "-f", "lavfi", "-i", "color=gray:s=640x360:r=30:d=20", "-f", "lavfi", "-i", "anoisesrc=d=20:a=0.1", "-vf",
+                            "drawbox=x=0:y=0:w=320:h=360:color=black:t=fill:enable='between(t,6,7)+between(t,12,13)'", "-shortest", str(src)], check=True)
+            got = rx.falls(src, 2, 20)
+            self.assertEqual([g["view"] for g in got], ["left", "left"])
+            self.assertAlmostEqual(got[0]["t"], 5.9, delta=.3); self.assertAlmostEqual(got[1]["back"], 13, delta=.3)
 
     def test_language_model_is_never_fetched_without_asking(self):
         from unittest import mock

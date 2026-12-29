@@ -47,11 +47,6 @@ with code at render time and carry no third-party rights.
 The supplied Gaming Memes songs, effects and visual clips belong to their respective owners. The Cut To Edit software licence does not grant music or media rights. Check permissions for your intended use.
 Speech cleanup uses the GTCRN model downloaded from the sherpa-onnx speech enhancement releases on first use.
 
-## Optional meme pack (not part of this repository)
-
-The meme pack is a separate download that the user chooses in the chat. Its pictures and sounds are well-known internet memes made by
-other people. They belong to their owners and are not covered by the Cut To Edit licence. The pack contains no songs.
-
 No third-party logos are included. Product names such as Claude, ChatGPT, Codex, Instagram, YouTube
 and TikTok are trademarks of their owners. They are used only to describe compatibility.
 

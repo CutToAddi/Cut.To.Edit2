@@ -77,6 +77,7 @@ def find(server, video, start, end, limit, face_video, offset, language=None):
         if end - start < 5:
             raise ValueError("These two videos do not overlap")
     rows = rx.listen(path, start, end, max(1, min(int(limit), 40)))
+    drops = rx.falls(path, start, end if end is not None else total)
     said, slips = lines.clues(path, start, end if end is not None else total, rows, language)
     shots = []
     for r in rows:
@@ -94,11 +95,7 @@ def find(server, video, start, end, limit, face_video, offset, language=None):
     hint = None
     if language and language != "en" and not env.languages_ok():
         hint = "These words come from an English model. Offer the user the optional language model (564 MB, one time). Only if they agree: setup_cuttoedit(other_languages=True), then call this again."
-    memes = None
-    if not env.memes_ok() and not (env.HOME / "no_memes").exists():
-        memes = ("Ask the user once, in their words: 'Want the free meme pack? Laughing dog, dancing cat, WASTED, Indian favourites like Kehna kya chahte ho and Baburao, and about 80 meme sounds (34 MB, one time).' "
-                 "Yes: setup_cuttoedit(meme_pack=True) and wait until it is ready. No: setup_cuttoedit(meme_pack=False). If the download fails, carry on with the built-in sounds.")
-    info = dict(video=str(path), **(dict(meme_pack=memes) if memes else {}), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
+    info = dict(video=str(path), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, screen_went_black=drops, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
                 examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
         "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
         "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "
@@ -106,6 +103,8 @@ def find(server, video, start, end, limit, face_video, offset, language=None):
         "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Read humour: what was approved, and what the same "
         "creator rejected and why. Prefer scenes where the people are loud and moving, not where the game is clever. 5) Write three different "
         "angles, each with a truth about people that a viewer recognises from their own life, and score them honestly. 6) Call cut_reaction. "
+        "screen_went_black lists likely falls and restarts in a game (a scene change can look the same: check the picture). Several close "
+        "together is often the story: tries that keep failing. The fall itself is just before t. "
         "Read funny_lines first: a wrong word or the line just before a laugh is often the whole joke. If the people do not speak English, "
         "call this with language, such as 'hi' for Hindi or Hinglish. Fast shouting is still misheard: when a line will go on screen, ask the user ONE short question, such as "
         "'At 5:02 it sounds like jam instead of jump. What was really said?' before you put it on screen. "
@@ -138,9 +137,9 @@ def build(server, video, story, angles, beats, song, song_hit, song_start, face_
     problems = story_check(story)
     angle, weak = comedy.choose(angles)
     problems += weak
-    have = {p.stem for p in server.env.SFX.glob("*.wav")}
+    have = env.sfx_names()
     taste = ("indian" if lines.SPOKEN.get(str(scene)) == "hi" else "global") if memes == "auto" else memes
-    beats, felt = comedy.feel(beats, have, {p.stem: env.duration(p) for p in server.env.SFX.glob("*.wav") if p.stem in SOUNDS}, taste, rx.pictures()) if isinstance(beats, list) else (beats, [])
+    beats, felt = comedy.feel(beats, have, {n: env.duration(env.sfx_path(n)) for n in have & SOUNDS}, taste, rx.pictures()) if isinstance(beats, list) else (beats, [])
     scene = server._resolve_file(video, server.VIDEO_EXT, "video")
     face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
     clean, more, notes = rx.check(beats, env.duration(scene))
@@ -308,7 +307,7 @@ def register(server):
         hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
         memes: "indian" for people who speak Hindi or Hinglish or an Indian audience, "global" otherwise; auto follows the language heard.
         meme (laughing-dog, dancing-cat, boxing-cat, and Indian ones: akshay-laugh, bhai-kya-kar-raha-hai, control-uday, gadbad-hai,
-        kehna-kya-chahte-ho, baburao-shock, maza-aayega, sarak-udhar, utha-le-re-baba, if that pack is installed; its own sound plays with it, even when sound is "none").
+        kehna-kya-chahte-ho, baburao-shock, maza-aayega, sarak-udhar, utha-le-re-baba; its own sound plays with it, even when sound is "none").
         song_hit = second of the song that must land on the payoff. pace: fast or calm. Crops are "w:h:x:y" in pixels.
         Then call review_reaction. May return a pending task_id."""
         if audio not in ("scene", "face") or pace not in dr.PACE:
