@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from cuttoedit import env, reaction_edit
+from cuttoedit.engine import comedy
 from cuttoedit.engine import direct as dr
 from cuttoedit.engine import reactions as rx
 
@@ -74,6 +75,54 @@ class ReactionTests(unittest.TestCase):
             beats, _, _ = rx.check(BEATS, 20)
             p, _ = server._prepare_plan(rx.plan(beats, set()), [], Path(tmp))
         self.assertEqual((p["fade_out"], p["dot_grid"], p["grain"]), (0, 0, 0))
+
+    def test_three_ideas_and_a_strong_one(self):
+        def idea(n, **s):
+            return dict(truth=f"a truth about people {n}", line="POV: *ONE* job", scores=dict(dict(relatable=4, clear=4, faces=4, grows=4, bare=4), **s))
+        self.assertTrue(comedy.choose([idea(1)])[1])
+        self.assertTrue(comedy.choose([idea(1), idea(1), idea(2)])[1])
+        best, bad = comedy.choose([idea(1), idea(2, relatable=5), idea(3, clear=3)])
+        self.assertEqual((best["truth"][-1], bad), ("2", []))
+        self.assertTrue(comedy.choose([idea(n, bare=1) for n in range(3)])[1])
+        self.assertTrue(comedy.choose([dict(), dict(), dict()])[1])
+
+    def test_feelings_become_choices(self):
+        have = {"meme-vine-boom", "meme-gta-wasted-short", "meme-fart", "meme-violin-speech", "boom", "ding"}
+        raw = [beat(0, 3, "fail", feel="disappointed"), beat(3, 5, "reaction", feel="fed_up"), beat(5, 7, "reaction", feel="laughing_at"),
+               beat(7, 9, "fail", feel="disaster", tension=6), beat(9, 12, "fail", feel="disaster", tension=9),
+               beat(12, 14, "reaction", feel="betrayed", move="none"), beat(14, 17, "payoff", feel="relieved")]
+        got, said = comedy.feel(raw, have, {"meme-violin-speech": 60})
+        self.assertEqual([b.get("move") for b in got], [None, "crash_zoom", "push_in", None, "wasted", "none", None])   # the bigger fail gets it
+        self.assertEqual([b["sound"] for b in got], ["meme-fart", "meme-vine-boom", "none", "boom", "meme-gta-wasted-short", "none", "none"])
+        self.assertEqual((got[2]["meme"], got[5]["music"], len(said)), ("laughing-dog", "off", 7))
+        self.assertNotIn("move", raw[1])
+        self.assertEqual(rx.check(got, 20)[1], [])
+        with self.assertRaises(ValueError):
+            comedy.feel([beat(0, 3, "fail", feel="sparkly")], have)
+
+    def test_every_feeling_works_without_the_meme_pack(self):
+        kit = {"boom", "boing", "scratch", "thud", "ding", "sad_trombone"}
+        for f in comedy.FEELS:
+            got, _ = comedy.feel([beat(0, 3, "reaction", feel=f), beat(3, 6, "payoff")], kit)
+            beats, bad, _ = rx.check(got, 20)
+            self.assertEqual(bad, [])
+            rx.pick_sounds(beats, kit)
+
+    def test_memes_never_cover_a_face(self):
+        person = lambda x, y: {t / 2: (x, y, .1, 0) for t in range(20)}
+        shot = lambda a, z, view: dict(t0=a, t1=z, start=a, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
+        x, y, z = dr.clear_spot([shot(0, 2, "full_both")], [person(.25, .35)], 0, 2, 300, 280, True)       # his face is in the usual corner
+        self.assertEqual((x, z), (645, 2))
+        x, y, z = dr.clear_spot([shot(0, 1, "split_both"), shot(1, 2, "full_both")], [person(.25, .35), person(.75, .35)], 0, 2, 300, 280, True)
+        self.assertTrue(y == 1240 or z <= 1.01, (x, y, z))
+        self.assertEqual(dr.clear_spot([shot(0, 2, "split_both")], [person(.5, .5)], 0, 2, 300, 280, True)[0], 135)
+
+    def test_flags_machine_captions(self):
+        clean = lambda t: rx.check([beat(0, 3, "try", text=t), beat(3, 6, "payoff")], 20)[0]
+        self.assertTrue(comedy.captions(clean("At this point it's her *HOBBY*")))
+        self.assertTrue(comedy.captions(clean("one two three four five six seven eight *NINE*")))
+        for t in reaction_edit.humour()["captions"]["good"]:
+            self.assertEqual(comedy.captions(clean(t)), [])
 
     def direct(self, beats, **k):
         left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}

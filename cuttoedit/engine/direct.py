@@ -293,6 +293,30 @@ def _at(s, t):
     return [a + (b - a) * k for a, b in zip(s["r0"], s["r1"])]
 
 
+def clear_spot(ss, persons, t0, t1, w, h, stacked, text=False):
+    """-> (left, top, until): a place for a meme picture that never touches a face, for as long as that is true."""
+    low = (rx.TOP - 60 if stacked else 860) - h; spots = [(135, low), (945 - w, low), (135, 230), (945 - w, 230), (135, 1520 - h), (945 - w, 1520 - h)]
+    def hit(x, y, t):
+        s = next((s for s in ss if s["t0"] - 1e-6 <= t < s["t1"]), None)
+        if text and x < 950 and x + w > 130 and y < rx.TOP + 70 and y + h > rx.TOP - 55: return True
+        if s is None: return False
+        split = stacked and not s["view"].startswith("full"); oy, ph = (rx.TOP, rx.H - rx.TOP) if split else (0, rx.H); r = _at(s, t - s["t0"])
+        if split and y + h > rx.TOP - 20 and y < rx.TOP: return True                     # not across the seam
+        if not stacked and not persons: return False
+        for p in persons:
+            cx, cy, fh, _ = where(p, *(2 * [s["start"] + (t - s["t0"]) * s["speed"]])); fx, fy, f = (cx - r[0]) / r[2] * rx.W, oy + (cy - r[1]) / r[3] * ph, fh / r[3] * ph
+            if x < fx + f * .6 and x + w > fx - f * .6 and y < fy + f * .75 and y + h > max(oy, fy - f * .9): return True
+        return False
+    best = None
+    for x, y in spots:
+        until = next((t for t in np.arange(t0, t1, .1) if hit(x, y, t)), t1)
+        if until >= t1 - 1e-6: return x, y, t1
+        cut = max([s["t1"] for s in ss if s["t1"] <= until + .101] or [t0]) if until > t0 else t0       # leave on a cut, not in the middle of a shot
+        cut = cut if cut - t0 >= .6 else until
+        if best is None or cut > best[2] + .3: best = (x, y, cut)
+    return best
+
+
 def balance(path, spans):
     """Bring quiet voices up beat by beat, gently and never by more than 14 dB. Returns the gains used."""
     x = rx._pcm(path, sr=48000, ch=2).copy(); g = np.ones(len(x) // 2400 + 2, np.float32); used = []

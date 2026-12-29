@@ -7,12 +7,15 @@ import cv2
 import numpy as np
 
 from cuttoedit import env
+from cuttoedit.engine import comedy
 from cuttoedit.engine import direct as dr
 from cuttoedit.engine import reactions as rx
 
 STORY = dict(want="what they are trying to do", obstacle="what keeps going wrong",
              turn="the moment it changes", payoff="what the viewer waits for")
 QUESTIONS = dict(
+    funny="Cover every effect in your mind. Is it still funny, and would a viewer send it to one person and say 'this is us'?",
+    voice="Read every text aloud. Would the people on screen say it like that, or does it sound like an advert or an AI?",
     hook="Watching only the first 3 seconds, would a stranger stay, and what do they now want to know?",
     clear="Can someone who has never seen this say who wants what, and why it went wrong?",
     drag="Which shot is the least interesting? Would the video be better without it?",
@@ -20,11 +23,16 @@ QUESTIONS = dict(
     timing="Does each sound, zoom and text land on the hit, not before it? Is there a beat of quiet before the biggest one?",
     repeat="Does any trick, sound or framing repeat without getting bigger or shorter?",
     ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain? It stops dead, no fade: does it make you want to watch again?")
+SOUNDS = {s for v in comedy.FEELS.values() for s in v[3] or []}
 ACTIONS = {"cut_beat", "trim", "change_who", "change_hit", "change_move", "change_sound", "change_text", "change_music", "reorder", "other"}
 
 
 def examples():
     return json.loads((env.PKG / "reaction_examples.json").read_text(encoding="utf-8"))
+
+
+def humour():
+    return json.loads((env.PKG / "comedy.json").read_text(encoding="utf-8"))
 
 
 def frame(path, t):
@@ -82,11 +90,14 @@ def find(server, video, start, end, limit, face_video, offset):
             a = np.vstack([a, b[top:top + a.shape[1]]])
         shots.append((a, label))
     info = dict(video=str(path), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows,
-                examples=examples(), next=(
+                examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
         "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
         "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "
         "narrow start and end to see what led to a moment and what came right after. 3) The user may know nothing about editing: do not ask them "
-        "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Then call cut_reaction."))
+        "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Read humour: what was approved, and what the same "
+        "creator rejected and why. Prefer scenes where the people are loud and moving, not where the game is clever. 5) Write three different "
+        "angles, each with a truth about people that a viewer recognises from their own life, and score them honestly. 6) Call cut_reaction. "
+        "For each beat name what the person feels (feel): zooms, memes, sounds and music stops follow from it."))
     out = [json.dumps(info, ensure_ascii=False)]
     if shots:
         out.append(sheet(server, shots, 6, 200))
@@ -111,12 +122,19 @@ def pixels(crop, path):
     return [x / W, y / H, w / W, h / H]
 
 
-def build(server, video, story, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, pace, cold_open, dry_run):
+def build(server, video, story, angles, beats, song, song_hit, song_start, face_video, offset, scene_crop, face_crop, audio, pace, cold_open, dry_run):
     problems = story_check(story)
+    angle, weak = comedy.choose(angles)
+    problems += weak
+    have = {p.stem for p in server.env.SFX.glob("*.wav")}
+    beats, felt = comedy.feel(beats, have, {p.stem: env.duration(p) for p in server.env.SFX.glob("*.wav") if p.stem in SOUNDS}) if isinstance(beats, list) else (beats, [])
     scene = server._resolve_file(video, server.VIDEO_EXT, "video")
     face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
     clean, more, notes = rx.check(beats, env.duration(scene))
     problems += more
+    notes += comedy.captions(clean)
+    if angle and not any(b["text"] for b in clean[:2]):       # the idea has to be on screen, or nobody knows it
+        clean[0]["text"] = str(angle["line"]).strip()[:90]
     if problems:
         return json.dumps(dict(status="decide_again", problems=problems, notes=notes), ensure_ascii=False)
     mid = sorted(b["start"] for b in clean)[len(clean) // 2]
@@ -154,18 +172,17 @@ def build(server, video, story, beats, song, song_hit, song_start, face_video, o
             mine = [s for s in ss if s["beat"] == i and not s.get("teaser")]
             b["t0"], b["t1"] = mine[0]["t0"], mine[-1]["t1"]
     teaser = sum(s["t1"] - s["t0"] for s in ss if s.get("teaser"))
-    have = {p.stem for p in server.env.SFX.glob("*.wav")}
-    plan = rx.plan(clean, have, None, bool(face), teaser)
+    plan = rx.plan(clean, have, None, bool(face), teaser, lambda t0, t1, w, h, text: dr.clear_spot(ss, persons, t0, t1, w, h, bool(face), text))
     rhythm = dr.measure(ss, plan["sfx"], [o["t0"] + .3 for o in plan["overlays"]])
     win = next((b["h"] for b in reversed(clean) if b["job"] == "payoff"), None)
     if win is not None and total - win > 3:
         notes.append(f"The video runs {total - win:.1f} s after the win. Cut to the one best look and leave.")
     for b in clean:
-        if b["meme"] and b["sound"] in (None, "none") and not rx.own_sound(b["meme"], have):
+        if b["meme"] and (rx.MEMES / "sprites.json").exists() and b["sound"] in (None, "none") and not rx.own_sound(b["meme"], have):
             notes.append(f"The meme '{b['meme']}' has no sound of its own here. Give that beat a sound, or it will feel empty.")
     if pace == "fast" and rhythm["cuts_per_10s"] < 3.5:
         notes.append("This will feel slow. Choose shorter stretches with more happening, or more tries.")
-    report = dict(length_s=round(total, 2), rhythm=rhythm, notes=notes, sounds=[(s["t"], s["type"]) for s in plan["sfx"]],
+    report = dict(angle=angle["truth"], feelings=felt, length_s=round(total, 2), rhythm=rhythm, notes=notes, sounds=[(s["t"], s["type"]) for s in plan["sfx"]],
                   song=[dict(at=round(a, 2), until=round(z, 2), song_second=round(s, 2)) for a, z, s in cues or []],
                   shots=[f"{s['t0']:.1f}-{s['t1']:.1f} beat {s['beat'] + 1} {'cold open ' if s.get('teaser') else ''}{s['view']}"
                          + ("" if s["who"] is None or not s["view"].endswith("close") else f" {['left', 'right'][min(1, s['who'])] if len(persons) > 1 else ''}") for s in ss])
@@ -188,7 +205,7 @@ def build(server, video, story, beats, song, song_hit, song_start, face_video, o
     (d / "words.json").write_text("[]")
     (d / "meta.json").write_text(json.dumps(dict(source=str(scene), clips=[str(scene)] + ([str(face)] if face else []),
                                                  duration=round(total, 2), width=rx.W, height=rx.H, removed_pause_s=0, words=0)))
-    (d / "reaction.json").write_text(json.dumps(dict(story=story, beats=clean, shots=ss, rhythm=rhythm, notes=notes), ensure_ascii=False, default=float))
+    (d / "reaction.json").write_text(json.dumps(dict(story=story, angle=angle, beats=clean, shots=ss, rhythm=rhythm, notes=notes), ensure_ascii=False, default=float))
     (d / "choices.json").write_text(json.dumps(dict(style="reaction", font="template", colors=[], media="none", extras="none",
                                                     music="own song" if cues else "none", plan_at=time.time(), reaction_review="open")))
     server._plan_arg(d, plan, "reaction decisions")
@@ -217,7 +234,7 @@ def review(server, pid, findings):
         pick = times if len(times) <= 40 else [times[i] for i in np.linspace(0, len(times) - 1, 40).astype(int)]
         server._run("compose", d / "cut.mp4", pp, out, env_extra={"CUTTOEDIT_STILLS": ",".join(map(str, pick))})
         ims = [(im, f"{t:.1f}s") for q, t in zip(sorted(out.glob("still_*.png")), sorted(pick)) if (im := cv2.imread(str(q))) is not None]
-        info = dict(story=J["story"], rhythm=J["rhythm"], notes=J["notes"],
+        info = dict(story=J["story"], angle=J.get("angle"), rhythm=J["rhythm"], notes=J["notes"],
                     beats=[dict(beat=i + 1, at=f"{b['t0']:.1f}-{b['t1']:.1f}", hit=round(b["h"], 1), job=b["job"], tension=b["tension"], why=b["why"]) for i, b in enumerate(J["beats"])],
                     questions=QUESTIONS, next=(
             "Answer every question honestly from the pictures. Then either fix the beats and call cut_reaction again, or call "
@@ -254,18 +271,23 @@ def register(server):
         return server._bounded("listening for reactions", find, server, video, start, end, limit, face_video, offset)
 
     @server.mcp.tool()
-    def cut_reaction(video: str, story: dict, beats: list[dict], song: str | None = None, song_hit: float | None = None,
+    def cut_reaction(video: str, story: dict, angles: list[dict], beats: list[dict], song: str | None = None, song_hit: float | None = None,
                      song_start: float = 0, face_video: str | None = None, offset: float | None = None,
                      scene_crop: str | None = None, face_crop: str | None = None, audio: str = "scene", pace: str = "fast",
                      cold_open: bool = True, dry_run: bool = False):
         """Direct and cut a reaction video. You decide the story; the camera changes, close-ups, dead-time cuts, cold open, sounds and
         song timing follow from it.
         story: {"want", "obstacle", "turn", "payoff"}, one plain sentence each.
+        angles: at least 3 different ideas, best one is used: {"truth": "the one giving advice is the one who fails", "line": "POV: ...",
+        "scores": {"relatable": 4, "clear": 5, "faces": 4, "grows": 4, "bare": 4}}. truth is about people, never about the game.
         beats, in story order: {"start": 61.2, "end": 65.0, "hit": 63.4, "job": "fail", "tension": 7, "who": "left",
         "happens": "she misses the last jump", "why": "she was sure of it", "text": "*NOOO*"}. Times are seconds in video; hit is the exact
         moment it lands. job: hook, setup, try, fail, reaction, payoff, breather. tension 0-10 sets how fast the shots change and must peak
         at the payoff. who: left, right or both = the face that makes this moment; leave out to follow whoever is livelier.
-        move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
+        feel: what that person feels; it picks the zoom, meme, sound and music stop, so prefer it to setting them by hand: disappointed,
+        overconfident, again, disaster, shocked, fed_up, laughing_at, laughing_together, betrayed, awkward, blank, smug, confused, angry,
+        nervous, proud, relieved.
+        Set by hand only to override. move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
         hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
         meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed; its own sound plays with it, even when sound is "none").
         song_hit = second of the song that must land on the payoff. pace: fast or calm. Crops are "w:h:x:y" in pixels.
@@ -275,7 +297,7 @@ def register(server):
         for crop in (scene_crop, face_crop):
             if crop and (crop.count(":") != 3 or not all(p.isdigit() for p in crop.split(":"))):
                 raise ValueError('Crops look like "940:888:110:882"')
-        return server._bounded("directing the cut", build, server, video, story, beats, song, song_hit, song_start, face_video,
+        return server._bounded("directing the cut", build, server, video, story, angles, beats, song, song_hit, song_start, face_video,
                                offset, scene_crop, face_crop, audio, pace, cold_open, dry_run)
 
     @server.mcp.tool()

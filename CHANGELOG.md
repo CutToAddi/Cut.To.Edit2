@@ -6,6 +6,10 @@
 - `find_reactions` finds the moments and lines up a second camera by sound.
 - `cut_reaction` starts from a story and its tension, then works out camera changes, close-ups, dead-time cuts, a cold open, sounds and
   where the song stops and lands.
+- A sense of humour: the AI must find a truth viewers recognise and compare three ideas before it cuts. It learns from 13 approved videos
+  and 11 rejected ideas with the reasons.
+- Feelings instead of effects: name what a person feels in a beat (fed up, betrayed, smug) and the zoom, meme, sound and music stop follow.
+- Captions that sound machine-written, too long or too many are flagged.
 - `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
 - Memes bring their own sound: the laughing dog laughs. The song steps back while it plays.
 - Endings keep only the strongest stretch of the last look and leave soon after the win.

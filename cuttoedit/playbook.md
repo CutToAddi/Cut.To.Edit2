@@ -49,10 +49,22 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
    effort on the setup and let the real reaction be the punchline. An effect may underline a joke but it cannot be the joke.
 6. *What can I remove?* If a shot works without the sound, zoom or text, leave it out.
 
+**Find the joke before the edit**
+- The joke is a truth about people that the viewer knows from home: "you had one job", "the one giving advice fails first", "he
+  causes it and blames you". The game or place is only where it happens. If nobody would send it to one person and say "this is
+  us", look for another scene.
+- Write three different `angles` and score them honestly. The first idea is the one everybody would make.
+- `humour` from `find_reactions` lists what one creator approved and what the same creator rejected, with reasons. Learn the reasons.
+  Never copy the lines.
+- Loud, moving people beat a clever puzzle. Several fails that grow beat one good look. One situation beats a collection.
+- Name the feeling of each beat with `feel`. A user will never say "crash zoom": they say "her face was so funny". You translate.
+- Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
+  inventing a new one. Never write a clever ending line: end on their words or their faces.
+
 **Steps**
 1. `find_reactions` with the footage (and `face_video` if there is a second camera; they are lined up for you). Study the three
    whole Reels it returns: note why each cut happens. Then look again at a narrow range around the best story.
-2. Write `story` and 7-12 `beats` for `cut_reaction`. Put `hit` on the exact frame it lands. Pick a `song_hit` whose sound or lyric
+2. Write `story`, `angles` and 7-12 `beats` for `cut_reaction`. Put `hit` on the exact frame it lands. Pick a `song_hit` whose sound or lyric
    comments on the ending. Camera changes, close-ups, dead time, cold open and sounds are worked out from your decisions.
 3. `review_reaction`. Be the bored stranger with a thumb on the screen. Fix the weakest thing, cut again, review again. Do this
    yourself, before the user sees anything. Two or three rounds is normal.
