@@ -60,7 +60,7 @@ def sheet(server, frames, cols, width):
     return server.Image(data=cv2.imencode(".jpg", grid, [cv2.IMWRITE_JPEG_QUALITY, 86])[1].tobytes(), format="jpeg")
 
 
-def find(server, video, start, end, limit, face_video, offset):
+def find(server, video, start, end, limit, face_video, offset, language=None):
     path = server._resolve_file(video, server.VIDEO_EXT, "video")
     face = server._resolve_file(face_video, server.VIDEO_EXT, "face video") if face_video else None
     total = env.duration(path)
@@ -77,7 +77,7 @@ def find(server, video, start, end, limit, face_video, offset):
         if end - start < 5:
             raise ValueError("These two videos do not overlap")
     rows = rx.listen(path, start, end, max(1, min(int(limit), 40)))
-    said, slips = lines.clues(path, start, end if end is not None else total, rows)
+    said, slips = lines.clues(path, start, end if end is not None else total, rows, language)
     shots = []
     for r in rows:
         label = f"{int(r['t'] // 60)}:{r['t'] % 60:04.1f}"
@@ -91,7 +91,10 @@ def find(server, video, start, end, limit, face_video, offset):
             top = max(0, (b.shape[0] - a.shape[1]) // 2)
             a = np.vstack([a, b[top:top + a.shape[1]]])
         shots.append((a, label))
-    info = dict(video=str(path), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" for s in said][:80],
+    hint = None
+    if language and language != "en" and not env.languages_ok():
+        hint = "These words come from an English model. Offer the user the optional language model (564 MB, one time). Only if they agree: setup_cuttoedit(other_languages=True), then call this again."
+    info = dict(video=str(path), **(dict(language_model=hint) if hint else {}), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" + (f" ({s['script']})" if 'script' in s else '') for s in said][:80],
                 examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
         "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
         "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "
@@ -99,8 +102,8 @@ def find(server, video, start, end, limit, face_video, offset):
         "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Read humour: what was approved, and what the same "
         "creator rejected and why. Prefer scenes where the people are loud and moving, not where the game is clever. 5) Write three different "
         "angles, each with a truth about people that a viewer recognises from their own life, and score them honestly. 6) Call cut_reaction. "
-        "Read funny_lines first: a wrong word or the line just before a laugh is often the whole joke. The words come from an English "
-        "model, so Hindi, Hinglish and other languages are only roughly right: look at the time, and ask the user ONE short question, such as "
+        "Read funny_lines first: a wrong word or the line just before a laugh is often the whole joke. If the people do not speak English, "
+        "call this with language, such as 'hi' for Hindi or Hinglish. Fast shouting is still misheard: when a line will go on screen, ask the user ONE short question, such as "
         "'At 5:02 it sounds like jam instead of jump. What was really said?' before you put it on screen. "
         "For each beat name what the person feels (feel): zooms, memes, sounds and music stops follow from it."))
     out = [json.dumps(info, ensure_ascii=False)]
@@ -151,7 +154,7 @@ def build(server, video, story, angles, beats, song, song_hit, song_start, face_
     lo, hi = min(b["start"] for b in clean), max(b["end"] for b in clean)
     level, _ = rx.features(face if audio == "face" and face else scene, lo + (offset if audio == "face" and face else 0), hi + .2 + (offset if audio == "face" and face else 0))
     if hi - lo <= 600:                                        # did the cut lose the line everybody laughed at?
-        notes += lines.missed(lines.clues(scene, max(0, lo - 3), min(env.duration(scene), hi + 4))[1], clean)
+        notes += lines.missed(lines.recall(scene, max(0, lo - 3), min(env.duration(scene), hi + 4)), clean)
     for i, b in enumerate(clean, 1):
         if b["feel"] == "wrong_word" and not b["text"]: notes.append(f"Beat {i}: feel is wrong_word, but the word is not on screen. Add it as text.")
     persons, ratio = [], 9 / 16
@@ -274,11 +277,11 @@ def review(server, pid, findings):
 def register(server):
     @server.mcp.tool()
     def find_reactions(video: str, start: float = 0, end: float | None = None, limit: int = 24, face_video: str | None = None,
-                       offset: float | None = None):
+                       offset: float | None = None, language: str | None = None):
         """Start here for raw gaming, couple, friends or vlog footage (hours are fine). Returns loud, laugh-like and suddenly quiet
         moments with pictures, plus finished Reels taken apart shot by shot. face_video = a second camera on the players; the two are
-        lined up by their sound. Call again on a narrow start and end to study what led to a moment. May return a pending task_id."""
-        return server._bounded("listening for reactions", find, server, video, start, end, limit, face_video, offset)
+        lined up by their sound. language = what they speak, "hi" for Hindi or Hinglish (needs the optional model). Call again on a narrow start and end to study what led to a moment. May return a pending task_id."""
+        return server._bounded("listening for reactions", find, server, video, start, end, limit, face_video, offset, language)
 
     @server.mcp.tool()
     def cut_reaction(video: str, story: dict, angles: list[dict], beats: list[dict], song: str | None = None, song_hit: float | None = None,

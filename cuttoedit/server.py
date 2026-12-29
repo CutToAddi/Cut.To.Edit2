@@ -306,16 +306,19 @@ def _plan_arg(d, plan, note="plan from the AI"):
 SETUP = {"running": False, "log": [], "error": None}
 
 @mcp.tool()
-def setup_cuttoedit() -> str:
+def setup_cuttoedit(other_languages: bool = False) -> str:
     """One-time setup on this computer: downloads the speech and person-cutout models (~700 MB), a headless
     browser for graphics, and builds the sound-effects kit. Runs in the background: call it again every ~30 s
-    until it reports ready:true (tell the user it can take 5-30 minutes on a slow connection)."""
+    until it reports ready:true (tell the user it can take 5-30 minutes on a slow connection).
+    other_languages=true adds the optional speech model for Hindi, Hinglish and ~90 more languages (564 MB): only after the user agreed."""
     st = env.status()
-    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser"))
+    ready = all(st[k] for k in ("ffmpeg", "speech_model", "segmentation_model", "sfx_kit", "browser")) and (not other_languages or st["other_languages"])
     if not ready and not SETUP["running"]:
         SETUP.update(running=True, error=None)
         def go():
-            try: env.setup(log=SETUP["log"].append)
+            try:
+                env.setup(log=SETUP["log"].append)
+                if other_languages: env.setup_languages(log=SETUP["log"].append)
             except Exception as e: SETUP["error"] = str(e)[-2000:]
             SETUP["running"] = False
         threading.Thread(target=go, daemon=True).start(); time.sleep(3)

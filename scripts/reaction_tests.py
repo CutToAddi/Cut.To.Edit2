@@ -159,6 +159,31 @@ class ReactionTests(unittest.TestCase):
         self.assertEqual(lines.funny(self.words("the tree is the thing the one the best are you at the top are they are we are"), []), [])
         self.assertEqual(lines.funny(self.words("we should really go over there and look"), []), [])
 
+    def test_hindi_is_written_the_way_people_type_it(self):
+        for a, b in {"अभी इधर क्या करना है": "abhi idhar kya karna hai", "चल साथ में चल": "chal saath men chal", "तू आगे जा": "tu aage ja",
+                     "jump करो": "jump karo", "hello!": "hello!"}.items():
+            self.assertEqual(lines.roman(a), b)
+
+    def test_stuck_model_is_tidied(self):
+        self.assertEqual(lines.tidy("- no no no no no no no no"), "no no no")
+        self.assertEqual(lines.tidy("jump jump dash"), "jump jump dash")
+        self.assertLess(len(lines.tidy("प्र" * 60)), 12)
+
+    def test_voice_is_split_at_pauses(self):
+        level = np.full(400, -60.0); level[20:60] = -10; level[100:300] = -10
+        got = lines.pieces(level, 100)
+        self.assertAlmostEqual(got[0][0], 101, delta=.2)
+        self.assertGreaterEqual(len(got), 3)
+        self.assertTrue(all(z - a <= 5.6 for a, z in got))
+
+    def test_language_model_is_never_fetched_without_asking(self):
+        from unittest import mock
+        with mock.patch.object(env, "languages_ok", return_value=False), mock.patch.object(env, "_download") as got, \
+                mock.patch.object(lines, "hear", return_value=self.words("kya hua")), mock.patch.object(rx, "listen", return_value=[]), \
+                mock.patch.object(rx, "features", return_value=(np.zeros(200), np.zeros(200))):
+            said, _ = lines.clues("x.mp4", 0, 10, language="hi")
+        self.assertEqual((said[0]["say"], got.called), ("kya hua", False))
+
     def test_warns_when_a_cut_loses_the_line(self):
         found = [dict(t=20.0, until=20.7, kind="wrong word", heard="jam", instead_of="jump", times=2, laugh_after=None, loud=.9)]
         cut = lambda a, z, **k: rx.check([beat(0, 3, "try"), beat(a, z, "fail", **k), beat(30, 33, "payoff")], 40)[0]

@@ -3,7 +3,7 @@
 # copy, redistribute, sell or publish modified versions of this code without written permission.
 """Paths, tool discovery and one-time setup (models, ffmpeg, browser, SFX kit).
 Everything heavy lives in ~/.cuttoedit so the package itself stays small."""
-import os, sys, shutil, subprocess, tarfile, urllib.request, re, json
+import hashlib, os, sys, shutil, subprocess, tarfile, urllib.request, re, json
 from pathlib import Path
 
 def _home():
@@ -26,6 +26,9 @@ ENGINE = PKG / "engine"
 
 PARAKEET_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 PARAKEET_DIR = MODELS / "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+LANGUAGES_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2"      # optional: Hindi and ~90 more
+LANGUAGES_SHA = "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22"
+LANGUAGES_DIR = MODELS / "sherpa-onnx-whisper-turbo"
 SEG_URL = "https://registry.npmjs.org/@mediapipe/selfie_segmentation/-/selfie_segmentation-0.1.1675465747.tgz"
 SEG_MODEL = MODELS / "selfie_segmentation.tflite"
 FACE_URL = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
@@ -70,10 +73,30 @@ def status():
         "ffmpeg": bool(ffmpeg()),
         "speech_model": (PARAKEET_DIR / "encoder.int8.onnx").exists(),
         "segmentation_model": SEG_MODEL.exists(),
+        "other_languages": languages_ok(),
         "sfx_kit": (SFX / "thud.wav").exists(),
         "browser": _browser_ok(),
         "home": str(HOME),
     }
+
+
+def languages_ok():
+    return all((LANGUAGES_DIR / f"turbo-{n}").exists() for n in ("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt"))
+
+
+def setup_languages(log=print):
+    """The optional speech model for Hindi and other languages. Never downloaded unless the user agreed."""
+    if languages_ok(): return
+    MODELS.mkdir(parents=True, exist_ok=True); tb = MODELS / "languages.tar.bz2"
+    if not tb.exists(): _download(LANGUAGES_URL, tb, log)
+    h = hashlib.sha256()
+    with open(tb, "rb") as f:
+        for part in iter(lambda: f.read(1 << 20), b""): h.update(part)
+    if h.hexdigest() != LANGUAGES_SHA:
+        tb.unlink(); raise RuntimeError("The language model did not download correctly. Please try again.")
+    log("unpacking language model ...")
+    with tarfile.open(tb) as t: t.extractall(MODELS, filter="data")
+    tb.unlink()
 
 
 def _browser_ok():

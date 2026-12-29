@@ -59,7 +59,9 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 - Loud, moving people beat a clever puzzle. Several fails that grow beat one good look. One situation beats a collection.
 - Listen for slips. `funny_lines` finds a word that is nearly the one they keep saying ("jam" among many "jump") and the line just
   before a laugh. A slip gets its own beat: `feel: "wrong_word"`, the word on screen the way it SOUNDED, no meme sound over it. It can
-  come back once more as a question. Speech recognition is English: for other languages ask the user what was said.
+  come back once more as a question. For Hindi, Hinglish or another language pass `language` ("hi"); the model
+  for it is optional, so ask before downloading. Lines come back the way people type them ("ab idhar kya karna hai"). Confirm a line with
+  the user before it goes on screen.
 - Name the feeling of each beat with `feel`. A user will never say "crash zoom": they say "her face was so funny". You translate.
 - Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
   inventing a new one. Never write a clever ending line: end on their words or their faces.
@@ -75,7 +77,7 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 
 `move` is for the few moments where something changes in a face: `crash_zoom` for shock, `push_in` for realising, `slow_motion` for
 a look or a last run, `wasted` for the best fail, once. `hold: true` protects a line or laugh that is perfect as it is. One song.
-Real words in texts, very few. Speech recognition is unreliable for Hindi and Hinglish: confirm a key line with the user.
+Real words in texts, very few. Speech recognition mishears fast shouting, most of all in Hindi and Hinglish: confirm a key line with the user.
 
 ## The guided conversation for other edits
 Most users are creators, not editors. Lead them step by step in plain friendly words (no jargon: "style", "graphics",
