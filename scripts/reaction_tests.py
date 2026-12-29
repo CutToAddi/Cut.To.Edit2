@@ -68,6 +68,13 @@ class ReactionTests(unittest.TestCase):
         a, z = last("payoff", hit=2)
         self.assertTrue(a == .5 and 3.2 <= z <= 4.1)
 
+    def test_clean_picture_and_hard_stop(self):
+        from cuttoedit import server
+        with tempfile.TemporaryDirectory() as tmp:
+            beats, _, _ = rx.check(BEATS, 20)
+            p, _ = server._prepare_plan(rx.plan(beats, set()), [], Path(tmp))
+        self.assertEqual((p["fade_out"], p["dot_grid"], p["grain"]), (0, 0, 0))
+
     def direct(self, beats, **k):
         left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}
         right = {t / 2: (.7, .4, .08, 5) for t in range(0, 40)}

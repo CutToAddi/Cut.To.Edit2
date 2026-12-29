@@ -19,7 +19,7 @@ QUESTIONS = dict(
     faces="At every hit, is the face on screen the one that makes it funnier? Who should it have been?",
     timing="Does each sound, zoom and text land on the hit, not before it? Is there a beat of quiet before the biggest one?",
     repeat="Does any trick, sound or framing repeat without getting bigger or shorter?",
-    ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain?")
+    ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain? It stops dead, no fade: does it make you want to watch again?")
 ACTIONS = {"cut_beat", "trim", "change_who", "change_hit", "change_move", "change_sound", "change_text", "change_music", "reorder", "other"}
 
 

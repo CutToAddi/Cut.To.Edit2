@@ -67,6 +67,8 @@
   "the same fail sound twice",
   "WASTED more than once",
   "a caption that explains the joke",
+  "a fade out: stop dead, so it loops and gets watched again",
+  "dots, grain or any other layer over the footage",
   "memes over a face"
  ],
  "defaults": {
@@ -82,7 +84,8 @@
   "transition_style": "cut",
   "snap_to_beat": false,
   "music_vol": 1.0,
-  "fade_out": 0.4,
+  "fade_out": 0,
+  "dot_grid": 0,
   "theme": {
    "ink": "#0E0E10",
    "accent": "#EB3C32",
