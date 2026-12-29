@@ -16,7 +16,7 @@ from pathlib import Path
 from cuttoedit import env
 
 ZIP_URL = "https://codeload.github.com/prashdev/Cut.To.Edit/zip/refs/heads/main"
-MAX_ZIP = 80 * 1024 * 1024
+MAX_ZIP = 160 * 1024 * 1024
 
 
 def _vt(v): return tuple(int(x) for x in re.findall(r"\d+", str(v))[:4])

@@ -1,0 +1,140 @@
+{
+ "id": "gaming-memes",
+ "label": "Gaming Memes",
+ "tagline": "Couple or friends gaming Reels: the game on top, your faces below, white text boxes, meme sounds, WASTED in black and white, and a song that is cut dead on every fail.",
+ "best_for": [
+  "couple gaming Reels",
+  "co-op games with funny fails",
+  "gameplay with a face camera",
+  "reaction clips"
+ ],
+ "avoid_for": [
+  "serious talking videos",
+  "product ads",
+  "tutorials with a lot of text"
+ ],
+ "tags": [
+  "gaming",
+  "memes",
+  "funny",
+  "couple",
+  "reaction",
+  "split layout",
+  "9:16",
+  "hinglish",
+  "fails"
+ ],
+ "energy": 5,
+ "pace": {
+  "length_s": "25-50",
+  "shot_s": "complete tries of 4-6 s, quicker cuts only on the fails",
+  "caption_words": "1-5 words, one box at a time",
+  "text": "as few boxes as possible"
+ },
+ "look": {
+  "grade": "clean",
+  "layout": "game 1080x900 on top, faces 1080x1020 below, no black bars, never mirrored",
+  "transition": "hard cuts"
+ },
+ "palette": {
+  "box": "#FFFFFF",
+  "text": "#0E0E10",
+  "player_one": "#0078FF",
+  "player_two_and_wins": "#00A84A",
+  "drama": "#EB3C32"
+ },
+ "fonts": {
+  "boxes": "Avenir Next Bold (already on every Mac), Montserrat where it is missing"
+ },
+ "captions": {
+  "style": "white rounded boxes on the line between game and faces, written by gaming_memes.py. No running captions."
+ },
+ "big": {
+  "style": "omit; use a big box"
+ },
+ "cards": [
+  "custom"
+ ],
+ "stickers": [
+  "dancing cat",
+  "laughing dog",
+  "boxing cat",
+  "WASTED",
+  "swearing emoji",
+  "'later' cards"
+ ],
+ "sound": {
+  "music": "14 songs in music/, cue points in music/songs.json",
+  "sfx": "homemade and meme sounds, bundled as meme-*",
+  "rule": "ONE song per video. Cut it dead on every fail, bring it back on the next try, land the chorus on the win."
+ },
+ "signature_moves": [
+  {
+   "name": "Do this first",
+   "when": "every edit with this template",
+   "how": "For raw recordings use gaming_memes_preview with optional local references. For a trimmed stack use direct_gaming_edit. Check proposed events, crops and timing in storyboard before rendering."
+  },
+  {
+   "name": "Pick one song",
+   "when": "before the plan",
+   "how": "Let direct_gaming_edit select a track. Use gaming_memes plan for a custom song."
+  },
+  {
+   "name": "Hook in the first second",
+   "when": "the opening",
+   "how": "Open on the funniest line or a 'POV: ...' box, then show the goal so people who never played understand it."
+  },
+  {
+   "name": "Song dies with you",
+   "when": "every fail",
+   "how": "End the song piece on the exact fail, play one meme sound, bring the song back on the next try. A different sound each time."
+  },
+  {
+   "name": "WASTED",
+   "when": "once per video, on the best death",
+   "how": "moment type 'wasted': black and white, the WASTED picture and its sound."
+  },
+  {
+   "name": "Crash zoom",
+   "when": "a face says it all",
+   "how": "moment type 'zoom' with a vine boom, then cut to the partner laughing."
+  },
+  {
+   "name": "Land the win",
+   "when": "the last try",
+   "how": "Song piece with 'hit' = the best cue point and 'until' or 'hit_at' = the win, so the chorus arrives on it. Finish on the reaction, not on a joke text."
+  }
+ ],
+ "never": [
+  "two songs in one video",
+  "text outside x 130-950 (phones hide it)",
+  "memes over a face",
+  "the same fail sound twice in a row",
+  "arrows",
+  "a punchline text explaining the joke",
+  "removing pauses from gameplay",
+  "more than one text box at a time",
+  "using WASTED more than once"
+ ],
+ "defaults": {
+  "captions_over_cards": false,
+  "look": "clean",
+  "bg_dim": 0,
+  "bg_blur": 0,
+  "grain": 0,
+  "vignette": {
+   "shape": "none",
+   "strength": 0
+  },
+  "transition_style": "cut",
+  "snap_to_beat": false,
+  "music_vol": 1.0,
+  "fade_out": 0.4,
+  "theme": {
+   "ink": "#0E0E10",
+   "accent": "#EB3C32",
+   "highlight": "#00A84A"
+  }
+ },
+ "source": "built-in"
+}

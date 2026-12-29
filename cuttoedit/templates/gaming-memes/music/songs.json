@@ -1,0 +1,244 @@
+[
+ {
+  "file": "chak-lein-de",
+  "name": "Chak Lein De",
+  "good_for": "Hindi hype, attempts and comebacks",
+  "cue_points": [
+   {
+    "second": 15.5,
+    "what": "beat drop"
+   },
+   {
+    "second": 60.42,
+    "what": "title line"
+   },
+   {
+    "second": 129.36,
+    "what": "title line, best on the win"
+   }
+  ]
+ },
+ {
+  "file": "signal-pyar-ka",
+  "name": "Signal (Pyar Ka Signal)",
+  "good_for": "trying again and again",
+  "cue_points": [
+   {
+    "second": 21.0,
+    "what": "start here"
+   },
+   {
+    "second": 23.68,
+    "what": "'aaja', restart each try on it"
+   },
+   {
+    "second": 65.12,
+    "what": "sung 'jump'"
+   }
+  ]
+ },
+ {
+  "file": "holding-out-for-a-hero",
+  "name": "Holding Out for a Hero",
+  "good_for": "boss fights, slow-motion hero runs",
+  "cue_points": [
+   {
+    "second": 57.18,
+    "what": "'I need a hero'"
+   },
+   {
+    "second": 59.44,
+    "what": "chorus, best on an explosion"
+   },
+   {
+    "second": 69.98,
+    "what": "second 'I need a hero'"
+   }
+  ]
+ },
+ {
+  "file": "patty-no-theme",
+  "name": "Patty no Theme",
+  "good_for": "silly build-up, one job gone wrong",
+  "cue_points": [
+   {
+    "second": 0,
+    "what": "start here"
+   },
+   {
+    "second": 14,
+    "what": "main part"
+   }
+  ]
+ },
+ {
+  "file": "repeat",
+  "name": "Repeat",
+  "good_for": "teacher and student, quick fails",
+  "cue_points": [
+   {
+    "second": 0.35,
+    "what": "quiet intro"
+   },
+   {
+    "second": 68.1,
+    "what": "best on the win"
+   }
+  ]
+ },
+ {
+  "file": "the-goal-is-noble",
+  "name": "The Goal Is Noble",
+  "good_for": "she nails it first try, proud moments",
+  "cue_points": [
+   {
+    "second": 12.0,
+    "what": "start here"
+   },
+   {
+    "second": 50.3,
+    "what": "big swell, best on the landing"
+   }
+  ]
+ },
+ {
+  "file": "udd-gaye",
+  "name": "Udd Gaye",
+  "good_for": "someone gets launched or thrown",
+  "cue_points": [
+   {
+    "second": 46.41,
+    "what": "beat drop"
+   },
+   {
+    "second": 92.75,
+    "what": "'hum toh udd gaye', best while they fly"
+   }
+  ]
+ },
+ {
+  "file": "my-way",
+  "name": "My Way",
+  "good_for": "slow-motion ending after many deaths",
+  "cue_points": [
+   {
+    "second": 223.92,
+    "what": "'took the blows', best on flashbacks"
+   },
+   {
+    "second": 229.9,
+    "what": "'way', best on the final hit"
+   }
+  ]
+ },
+ {
+  "file": "u-cant-touch-this",
+  "name": "U Can't Touch This",
+  "good_for": "hitting or dodging games",
+  "cue_points": [
+   {
+    "second": 118.53,
+    "what": "'Stop! Hammer time'"
+   },
+   {
+    "second": 123.98,
+    "what": "riff"
+   }
+  ]
+ },
+ {
+  "file": "kuricorder-mayonnaise",
+  "name": "Kuricorder: Mayonnaise no. 2",
+  "good_for": "awkward silence, innocent face, blame",
+  "cue_points": [
+   {
+    "second": 0.3,
+    "what": "start here"
+   },
+   {
+    "second": 24.0,
+    "what": "middle"
+   }
+  ]
+ },
+ {
+  "file": "another-one-bites-the-dust",
+  "name": "Another One Bites the Dust",
+  "good_for": "many deaths in a row",
+  "cue_points": [
+   {
+    "second": 45.7,
+    "what": "'dust'"
+   },
+   {
+    "second": 50.04,
+    "what": "'dust'"
+   },
+   {
+    "second": 54.38,
+    "what": "'dust'"
+   },
+   {
+    "second": 58.72,
+    "what": "'dust', one death on each"
+   }
+  ]
+ },
+ {
+  "file": "chak-de-india",
+  "name": "Chak De India",
+  "good_for": "cheering your partner on",
+  "cue_points": [
+   {
+    "second": 11.6,
+    "what": "title line"
+   },
+   {
+    "second": 30.4,
+    "what": "quiet verse"
+   },
+   {
+    "second": 58.5,
+    "what": "big 'Chak De India', best on the win"
+   }
+  ]
+ },
+ {
+  "file": "malhari",
+  "name": "Malhari",
+  "good_for": "the enemy destroys both of you",
+  "cue_points": [
+   {
+    "second": 16.0,
+    "what": "start here"
+   },
+   {
+    "second": 51.3,
+    "what": "'waat laavli', best when you both die"
+   },
+   {
+    "second": 63.3,
+    "what": "second 'waat laavli'"
+   }
+  ]
+ },
+ {
+  "file": "senorita",
+  "name": "Senorita (Zindagi Na Milegi Dobara)",
+  "good_for": "flirting, funny impressions",
+  "cue_points": [
+   {
+    "second": 7.15,
+    "what": "'quien eres tu'"
+   },
+   {
+    "second": 51.69,
+    "what": "sung 'Senorita'"
+   },
+   {
+    "second": 118.4,
+    "what": "best on a laugh"
+   }
+  ]
+ }
+]

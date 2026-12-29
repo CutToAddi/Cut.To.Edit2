@@ -356,3 +356,9 @@ Third-party models, fonts and libraries keep their own licences: see [THIRD_PART
 
 Made by [Prasheek Kamble](https://github.com/prashdev). Questions and
 bug reports go in [Issues](https://github.com/prashdev/Cut.To.Edit/issues).
+
+## Gaming Memes
+
+Attach gameplay and a reaction camera recording. Say **Make a Gaming Memes preview** and optionally attach reference reels. The first preview needs internet for the speech cleanup model. If the recordings have no common audio, supply the offset in seconds (positive when the camera started first). Review the sync, words, reactions and ending before export. Scene changes can resemble falls or wins.
+
+The same workflow is available as `cuttoedit-gaming game.mp4 camera.mov --reference reel.mp4`. Repeat `--reference` for multiple examples. Your preview and decision list stay local.

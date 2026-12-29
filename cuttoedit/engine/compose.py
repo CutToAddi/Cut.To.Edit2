@@ -5,7 +5,7 @@
 usage: python3 compose.py work/cut.mp4 plan.json out.mp4 [start_s end_s]
 Layers per frame: graded footage -> 'back' graphics -> person cut-out -> dot grid -> 'front' graphics/cards,
 then whip-blur transitions, punch-in zooms, and an audio mix of voice + SFX."""
-from cuttoedit.env import FACE_MODEL as _FACE, FACE_URL as _FACE_URL, ffmpeg as _ff, duration as _dur, HOME as _HOME, PARAKEET_DIR as _PK, SEG_MODEL as _SEG, SFX as _SFXDIR, chrome as _chrome
+from cuttoedit.env import FACE_MODEL as _FACE, FACE_URL as _FACE_URL, ffmpeg as _ff, duration as _dur, HOME as _HOME, PARAKEET_DIR as _PK, SEG_MODEL as _SEG, SFX as _SFXDIR, sfx_path, chrome as _chrome
 FF = _ff()
 from cuttoedit.engine.layers import Compositor
 from cuttoedit.engine.effects import MIX_DUR, REGISTRY, Visibility, schedule
@@ -724,6 +724,10 @@ MASK_JS = plan.get("caption_style") in ("th", "pod") or any(c.get("style") in ("
     or any(o.get("type") == "ring" for o in plan.get("overlays", [])) or plan.get("mask_js")
 from contextlib import nullcontext
 stack = plan.get("layer_stack")
+gaming_camera = None
+if plan.get("template") == "gaming-memes" and plan.get("gaming_direction"):
+    from cuttoedit.engine.gaming_director import PanelMotion
+    gaming_camera = PanelMotion(src, plan["gaming_direction"])
 layer_context = Compositor(stack, src, FPS) if stack is not None else nullcontext()
 with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()) as pw:
   if not REUSE:
@@ -763,6 +767,8 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
             if fz["t0"] <= t < fz["t1"]:
                 fr = _FREEZE.setdefault(zi, fr.copy()); break
         fr = cv2.resize(fr, (W, H), interpolation=cv2.INTER_CUBIC)
+        if gaming_camera is not None:
+            fr = gaming_camera.frame(fr, t)
         cz, cdx, cdy = camera_at(t)
         z = zoom_at(t) * cz
         if cdx or cdy: z = max(z, 1 + 2.2 * (abs(cdx) + abs(cdy)) / W)          # never show the frame edge
@@ -887,15 +893,16 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
         else:
             print("effect_checks " + json.dumps(summary["counts"]), flush=True)
     br.close()
+if gaming_camera is not None: gaming_camera.close()
 if enc: enc.stdin.close(); enc.wait()
 if STILLS: print("stills done"); sys.exit(0)
 
 # ---------- audio: voice chain + SFX ----------
 sfx = [s for s in plan.get("sfx", []) if T0 <= s["t"] < T1]
-if any(not (_SFXDIR / (s["type"] + ".wav")).exists() for s in sfx):
+if any(not sfx_path(s["type"]).exists() for s in sfx):
     subprocess.run([sys.executable, "-m", "cuttoedit.engine.sfx", str(_SFXDIR)], check=True)
 args = [FF, "-v", "error", "-y", "-ss", str(T0), "-t", str(T1 - T0), "-i", src]
-for s in sfx: args += ["-i", str(_SFXDIR / (s["type"] + ".wav"))]
+for s in sfx: args += ["-i", str(sfx_path(s["type"]))]
 voice = "[0:a]highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=5:release=80,volume=1.0[v]"
 chains = [voice]
 for i, s in enumerate(sfx):

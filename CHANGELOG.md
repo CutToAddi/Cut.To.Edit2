@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased: Reaction editing
+## 2.10.0 (2026-12-29): Gaming Memes and reaction editing
+
+Give Cut To Edit your gameplay and camera recordings and ask for a Gaming Memes preview. Add reference reels if you have them.
+
+- Sync both recordings by sound, select attempts and frame reactions automatically.
+- Preview slow motion, WASTED, captions, noise reduction, music and meme sounds. Review the chosen moments and ending before export.
+- Use the built-in Gaming Memes style with 14 songs and 61 sounds. The first automatic preview downloads a speech cleanup model.
+- Includes 89 MCP tools across Claude, Codex and Antigravity. The three Gaming Memes tools are `gaming_memes_preview`, `gaming_memes` and `direct_gaming_edit`.
+
+### Reaction editing
 
 - Give raw gaming, couple or vlog footage and get a directed Reel. No editing knowledge or feedback needed.
 - `find_reactions` finds the moments and lines up a second camera by sound.
