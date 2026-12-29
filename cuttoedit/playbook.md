@@ -218,11 +218,30 @@ overlay `{"type":"photo","src":"media:pic.jpg","w":480,"h":360,"label":"1912","x
 Every edit should start from a template. Put `"template": "<id>"` at the top of the plan: it brings the template's colours,
 fonts, caption style, big-word style, grade, lens, layout, transitions and music mood. Anything you set yourself overrides it
 (e.g. `"theme": {"accent": "#00c2ff"}` for brand colours, `"theme": {"capsFont": "MyFont"}` for a font added with `add_font`).
+
+**Gaming Memes** — With raw gameplay and a separate reaction camera, call gaming_memes_preview(game, camera, references) first.
+Use any supplied local reference files. The preset also works without references. Poll check_task and show the private preview.
+Review the detected sync, words, player focus, misses and ending before approval. Ask only for missing recordings or ambiguous sync.
+For manual projects or a custom soundtrack use the controls below.
+Sync using shared audio. Pick one 25–50 second sequence from goal through retries to payoff.
+Use gaming_memes(action="stack", game=..., face=..., offset=...) with positive seconds if face started first.
+Check the crops for hands and faces. Start the stacked video with remove_pauses=false. Finish cuts before timing.
+Read get_template("gaming-memes") for example_moments, sounds and song cues. Use automatic music unless the user requests a song or silence.
+Default to direct_gaming_edit(project_id, captions=[...]) with verified text moments in cut seconds.
+It analyzes an aligned 3–180 s stack, adds reaction zooms, slow replays, sounds and timed music.
+Check gaming_direction.decisions against actual falls and reactions. A fade alone never proves a death.
+Correct inferred times with failures and win, or use failures=[] to suppress guesses.
+Use gaming_memes(action="plan", ...) for a custom song or fully manual cues.
+Hook early with one short white box (`*emphasis*`), no running captions. Keep stickers off faces.
+Cut one song on each fail, vary the sound, use wasted once, restart on retries and land the chorus on the win.
+Pass the returned plan to storyboard, fix and get approval before render. Leave music on auto to retain the timed song.
+
 `get_template` returns a full worked example plan: copy its structure (which components, how often, where) onto the new script.
 
 How to choose (say why in one line, offer one alternative):
 | Script feels like… | Template |
 | --- | --- |
+| co-op gameplay, face camera, funny fails and retries | gaming-memes |
 | explainer WITH a presenter and real footage: places, local stories, science, civic / social topics, facts and figures | infotainment |
 | product / app / AI tool launch, SaaS, agency or service promo, founder announcement | premium-launch |
 | tech / AI news, explainers with screen recordings, screenshots or proof to show | split-screen |

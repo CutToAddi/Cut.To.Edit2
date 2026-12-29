@@ -203,7 +203,9 @@ def _templates():
     out = {}
     for base in (env.PKG / "templates", env.USER_TEMPLATES):
         if base.is_dir():
-            for f in sorted(base.glob("*/template.json")):
+            for f in sorted(base.glob("*/template.json"), key=lambda p: (p.parent.name == "gaming-memes", p)):
+                if base == env.USER_TEMPLATES and f.parent.name == "gaming-memes" and "gaming-memes" in out:
+                    continue  # A legacy manual install must not shadow the bundled helper.
                 try: t = json.loads(f.read_text(encoding="utf-8")); t["_dir"] = str(f.parent); out[t["id"]] = t
                 except Exception: pass
     return out
@@ -226,15 +228,23 @@ _PATHKEYS = {"src", "music_file", "music", "file", "path", "logo", "image", "img
 
 def _guard_plan(obj, key=None):
     """ChatGPT mode: every file path or file:// link inside a plan must sit in the allowed folders."""
-    from urllib.parse import urlsplit, unquote
+    from urllib.parse import urlsplit
     from urllib.request import url2pathname
+
+    def check(path):
+        media = Path(path).resolve()
+        if (key in {"src", "html"} and media.is_relative_to((env.GAMING / "memes").resolve())
+                and media.suffix in (".mp4", ".webp", ".png") and media.is_file()):
+            return
+        _guard(path)
+
     if isinstance(obj, dict):
         for k, v in obj.items(): _guard_plan(v, k)
     elif isinstance(obj, list):
         for v in obj: _guard_plan(v, key)
     elif isinstance(obj, str):
-        if key in _PATHKEYS and _PATHISH.match(obj.strip()): _guard(obj.strip())
-        for u in _FILEURI.findall(obj): _guard(url2pathname(unquote(urlsplit(u).path)))
+        if key in _PATHKEYS and _PATHISH.match(obj.strip()): check(obj.strip())
+        for u in _FILEURI.findall(obj): check(url2pathname(urlsplit(u).path))
 
 
 def _expand_home(obj, key=None):
@@ -242,6 +252,9 @@ def _expand_home(obj, key=None):
     if isinstance(obj, dict): return {k: _expand_home(v, k) for k, v in obj.items()}
     if isinstance(obj, list): return [_expand_home(v, key) for v in obj]
     if isinstance(obj, str):
+        if key == "html" and "file://~/" in obj:
+            # MCP masks the home prefix even inside quoted image and sprite URLs.
+            return obj.replace("file://~/", Path.home().as_uri() + "/")
         if obj.startswith("file://~"): return Path(obj[7:]).expanduser().as_uri()
         if key in _PATHKEYS and obj[:2] in ("~/", "~\\"): return str(Path(obj).expanduser())
     return obj
@@ -1232,10 +1245,125 @@ def get_template(template_id: str) -> str:
     if not T: return f"unknown template '{template_id}'. Options: {', '.join(_templates())}"
     ex = Path(T["_dir"]) / "example_plan.json"
     card = {k: v for k, v in T.items() if not k.startswith("_")}
+    if template_id == "gaming-memes":
+        card["songs"] = json.loads((env.GAMING / "music/songs.json").read_text(encoding="utf-8"))
+        card["sounds"] = sorted(p.stem for p in (env.GAMING / "sounds").rglob("meme-*.wav"))
+        card["example_moments"] = json.loads((env.GAMING / "example_moments.json").read_text(encoding="utf-8"))
     if ex.exists(): card["example_plan"] = json.loads(ex.read_text(encoding="utf-8"))
     uf = sorted(p.stem for p in env.FONTS.glob("*") if p.suffix.lower() in (".ttf", ".otf", ".woff", ".woff2")) if env.FONTS.exists() else []
     card["your_fonts"] = uf
     return json.dumps(card, indent=1, ensure_ascii=False)
+
+
+@mcp.tool()
+def gaming_memes(action: str, game: str = "", face: str = "", offset: float = 0,
+                 start: float = 0, end: float | None = None, audio: str = "face",
+                 game_crop: str = "", face_crop: str = "", project_id: str = "",
+                 moments: list[dict] | None = None, song: list[dict] | None = None,
+                 failures: list[float] | None = None, win: float | None = None,
+                 intensity: str = "bold", music: bool = True) -> str:
+    """stack: join game and face files, offset positive if face started first, optional start/end seconds,
+    crops w:h:x:y, audio face or game. Use start_project on the result with remove_pauses=false.
+    auto: direct a stacked project automatically. Optional text moments, failure seconds, win and intensity.
+    plan: give project_id, moments and song pieces from get_template('gaming-memes'). Returns a plan
+    for storyboard. Times are seconds in the cut. Use one track and stop each piece on a fail."""
+    def build(moments=moments, song=song):
+        direction = None
+        if action == "auto":
+            from cuttoedit.engine.gaming_director import direct
+            d, _ = _project(project_id)
+            if song is not None:
+                raise ValueError("Use plan for manually timed music")
+            moments, song, direction = direct(d / "cut.mp4", moments, failures, win, intensity, music)
+        command = "plan" if direction else action
+        args = [sys.executable, str(env.GAMING / "gaming_memes.py"), command]
+        if action == "stack":
+            if not game or not face or start < 0 or (end is not None and end <= start):
+                raise ValueError("Provide both recordings and a valid time range")
+            args += [str(_resolve_video(game).resolve()), str(_resolve_video(face).resolve()),
+                     "--offset", str(offset), "--from", str(start), "--audio", audio]
+            if end is not None:
+                args += ["--to", str(end)]
+            for flag, crop in (("--game-crop", game_crop), ("--face-crop", face_crop)):
+                if crop:
+                    if not re.fullmatch(r"\d+:\d+:\d+:\d+", crop):
+                        raise ValueError("Use crop width:height:x:y in pixels")
+                    args += [flag, crop]
+            out = env.HOME / "gaming" / uuid.uuid4().hex / "stacked.mp4"
+            out.parent.mkdir(parents=True)
+        elif command == "plan":
+            d, _ = _project(project_id)
+            out = d / "gaming" / uuid.uuid4().hex / "plan.json"
+            tracks = {s["file"] for s in song or []}
+            if len(tracks) > 1:
+                raise ValueError("Choose one song for all attempts")
+            catalog = {s["file"] for s in json.loads((env.GAMING / "music/songs.json").read_text(encoding="utf-8"))}
+            pieces = []
+            for piece in song or []:
+                track = piece["file"]
+                if track not in catalog:
+                    track = str(_resolve_file(track, SONG_EXT, "song").resolve())
+                pieces.append({**piece, "file": track})
+            for m in moments or []:
+                for key in ("x", "y", "w", "scale", "vol"):
+                    if key in m:
+                        float(m[key])
+                if not re.fullmatch(r"blue|green|red|black|#[0-9a-fA-F]{6}", m.get("color", "red")):
+                    raise ValueError("Use a palette colour or #RRGGBB")
+                if m.get("type") == "card" and not re.fullmatch(r"[\w-]+", m["name"]):
+                    raise ValueError("Use a bundled card name")
+            out.parent.mkdir(parents=True)
+            spec = out.with_name("moments.json")
+            spec.write_text(json.dumps(dict(moments=moments or [], song=pieces)), encoding="utf-8")
+            args += [str(spec), "--length", str(env.duration(d / "cut.mp4"))]
+        else:
+            raise ValueError("Choose stack, auto or plan")
+        result = subprocess.run(args + ["-o", str(out)], env={**env.env_for_children(), "PYTHONUTF8": "1"},
+                                capture_output=True, encoding="utf-8", errors="replace", timeout=900)
+        if result.returncode:
+            raise ValueError(result.stderr[-1500:])
+        if direction:
+            plan = json.loads(out.read_text(encoding="utf-8"))
+            plan["gaming_direction"] = direction
+            if not music:
+                plan["music_choice"] = "none"
+            out.write_text(json.dumps(plan, indent=1), encoding="utf-8")
+        return str(out) if action == "stack" else out.read_text(encoding="utf-8")
+
+    return _bounded("Gaming Memes " + action, build)
+
+
+
+@mcp.tool()
+def gaming_memes_preview(game: str, camera: str, references: list[str] | None = None,
+                         offset: float | None = None) -> str:
+    """Start here for raw gameplay plus camera. Optional local reference videos.
+    Sync, choose attempts, clean dialogue and make a local Gaming Memes preview.
+    Offset is seconds camera began before gameplay. Poll check_task until ready.
+    Return preview for review. Never post or publish."""
+    def make():
+        from cuttoedit.engine.gaming_auto import run
+        def video(name):
+            if not name.strip():
+                raise ValueError("Provide a video filename")
+            path = _resolve_video(name).resolve()
+            if path.suffix.lower() not in VIDEO_EXT or not path.is_file():
+                raise ValueError("Use a local video")
+            return path
+        return json.dumps(run(video(game), video(camera), [video(v) for v in references or []], offset))
+    return _bounded("Gaming Memes preview", make)
+
+
+@mcp.tool()
+def direct_gaming_edit(project_id: str, captions: list[dict] | None = None,
+                       failures: list[float] | None = None, win: float | None = None,
+                       intensity: str = "bold", music: bool = True) -> str:
+    """Default Gaming Memes planner after stacking and trimming. Detect likely respawns and payoff,
+    vary sounds, music stops, replay speed and face-aware panel zooms. Optional type=text captions
+    in cut seconds. Review gaming_direction.decisions before storyboard. Override with verified failures
+    ([] disables detection), win time, subtle intensity or music=false. Returns a plan, never exports."""
+    return gaming_memes("auto", project_id=project_id, moments=captions, failures=failures,
+                        win=win, intensity=intensity, music=music)
 
 
 @mcp.tool()
@@ -1961,6 +2089,13 @@ def _beats(p, words, limit):
             tk = min(float(key[-1]["t"]) + .7, float(c.get("t1", key[-1]["t"])) - .05)
             cand.append((tk, "Caption: " + " ".join(str(w.get("w", "")) for w in ws)[:48], [f"captions[{i}]"]))
     for i, b in enumerate(p.get("broll", [])): cand.append((b["t0"] + .5, f"Your footage/photo: {Path(str(b.get('src', ''))).name}", [f"broll[{i}]"]))
+    if p.get("template") == "gaming-memes" and p.get("gaming_direction"):
+        direction = p["gaming_direction"]
+        for i, event in enumerate(direction["decisions"]):
+            label = event["action"] + " — " + event["why"]
+            offset = .55 if event["action"] == "gta-wasted-short" else .22
+            sample = min(event["t"] + offset, direction["duration"] - .05)
+            cand.append((sample, label, [f"gaming_direction.decisions[{i}]"]))
     if words: cand.append((words[-1]["t1"] - .03, "Ending", []))
     cand.sort(key=lambda x: x[0]); out = []
     for t, what, paths in cand:
@@ -2268,7 +2403,12 @@ def _render_job(jid, d, p, holds, music, output, gate=None):
             src, plan_path = d / "ext" / "ext.mp4", d / "ext" / "plan_ext.json"; p = json.loads(plan_path.read_text())
         dur = env.duration(src)
         sj = d / "song.json"
-        if music != "none" and sj.exists() and (d / "song.wav").exists():     # the user's own song, analysed at the start
+        timed_song = p.get("template") == "gaming-memes" and p.get("music_file")
+        if timed_song and music == "none":
+            p.pop("music_file")
+        elif timed_song and music == "auto":
+            music = "song"  # Preserve the silence between attempts.
+        if not timed_song and music != "none" and sj.exists() and (d / "song.wav").exists():     # the user's own song, analysed at the start
             S = json.loads(sj.read_text()); music = "song"
             p.update(music_file=str(d / "song.wav"), music_vol=1.0 if S.get("lead") else float(S.get("vol", .3)))
             if not S.get("lead"):                         # talking video: the edit moves with the song

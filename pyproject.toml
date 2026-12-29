@@ -23,10 +23,15 @@ dependencies = [
 
 [project.scripts]
 cuttoedit = "cuttoedit.server:main"
+cuttoedit-gaming = "cuttoedit.engine.gaming_auto:main"
 
 [tool.setuptools]
 packages = ["cuttoedit", "cuttoedit.engine"]
 
 [tool.setuptools.package-data]
-cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json"]
+cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json",
+    "templates/gaming-memes/*.py", "templates/gaming-memes/*.md",
+    "templates/gaming-memes/music/*.json", "templates/gaming-memes/music/*.mp3",
+    "templates/gaming-memes/sounds/*.wav", "templates/gaming-memes/sounds/extra/*.wav",
+    "templates/gaming-memes/memes/*", "templates/gaming-memes/memes/green-screen/*.mp4"]
 "cuttoedit.engine" = ["templates/*.html", "templates/*.js", "templates/*.css", "templates/fonts/*.woff2", "templates/fonts/OFL.txt", "templates/*.cube"]

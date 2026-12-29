@@ -23,6 +23,19 @@ FONTS = HOME / "fonts"
 SFX = HOME / "sfx"
 PKG = Path(__file__).parent
 ENGINE = PKG / "engine"
+GAMING = PKG / "templates" / "gaming-memes"
+
+
+def sfx_path(name):
+    """Resolve bundled meme cues without writing to the user's generated SFX kit."""
+    if name.startswith("meme-") and not re.search(r"[/\\:]", name):
+        sounds = GAMING / "sounds"
+        for folder in (sounds, sounds / "extra"):
+            path = folder / (name + ".wav")
+            if path.is_file():
+                return path
+    return SFX / (name + ".wav")
+
 
 PARAKEET_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2"
 PARAKEET_DIR = MODELS / "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"

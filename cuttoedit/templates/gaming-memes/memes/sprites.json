@@ -1,0 +1,29 @@
+{
+ "dancing-cat": {
+  "file": "dancing-cat.webp",
+  "w": 432,
+  "h": 400,
+  "cols": 6,
+  "rows": 10,
+  "frames": 60,
+  "fps": 12
+ },
+ "laughing-dog": {
+  "file": "laughing-dog.webp",
+  "w": 336,
+  "h": 576,
+  "cols": 6,
+  "rows": 4,
+  "frames": 24,
+  "fps": 12
+ },
+ "boxing-cat": {
+  "file": "boxing-cat.webp",
+  "w": 540,
+  "h": 450,
+  "cols": 6,
+  "rows": 10,
+  "frames": 60,
+  "fps": 12
+ }
+}

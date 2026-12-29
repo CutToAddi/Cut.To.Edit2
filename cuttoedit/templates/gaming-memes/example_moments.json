@@ -1,0 +1,91 @@
+{
+ "song": [
+  {
+   "file": "chak-de-india",
+   "at": 0,
+   "until": 4.0,
+   "from": 30.4
+  },
+  {
+   "file": "chak-de-india",
+   "at": 11.0,
+   "until": 20,
+   "hit": 58.5,
+   "hit_at": 16.0
+  }
+ ],
+ "moments": [
+  {
+   "t": 0,
+   "type": "text",
+   "text": "POV: she has *ONE* job",
+   "for": 2
+  },
+  {
+   "t": 2.2,
+   "type": "text",
+   "text": "Just *JUMP!*",
+   "color": "green",
+   "big": true,
+   "for": 1.4
+  },
+  {
+   "t": 4,
+   "type": "fail",
+   "sound": "fart",
+   "text": "*NOOO*",
+   "big": true,
+   "for": 1.4
+  },
+  {
+   "t": 5.6,
+   "type": "dog",
+   "x": 130,
+   "y": 1290
+  },
+  {
+   "t": 7.6,
+   "type": "card",
+   "name": "five-minutes-later"
+  },
+  {
+   "t": 9.5,
+   "type": "wasted",
+   "for": 1.5
+  },
+  {
+   "t": 11.2,
+   "type": "text",
+   "text": "Last try…",
+   "for": 1.5
+  },
+  {
+   "t": 13,
+   "type": "zoom",
+   "for": 1.2
+  },
+  {
+   "t": 14.4,
+   "type": "swear",
+   "x": 700,
+   "y": 1350,
+   "for": 0.6
+  },
+  {
+   "t": 16,
+   "type": "text",
+   "text": "WE *MADE IT!*",
+   "color": "green",
+   "big": true,
+   "sound": "ding",
+   "for": 2
+  },
+  {
+   "t": 17,
+   "type": "cat",
+   "x": 130,
+   "y": 1450,
+   "for": 3
+  }
+ ]
+}

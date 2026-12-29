@@ -165,6 +165,18 @@
       "description": "Template library: the named styles and what each is best for"
     },
     {
+      "name": "gaming_memes_preview",
+      "description": "Create a private Gaming Memes preview from raw gameplay and camera files with optional references"
+    },
+    {
+      "name": "direct_gaming_edit",
+      "description": "Direct reaction zooms, replays, sound and music from a stacked Gaming Memes cut"
+    },
+    {
+      "name": "gaming_memes",
+      "description": "Stack gameplay and face video or build a timed Gaming Memes plan"
+    },
+    {
       "name": "get_template",
       "description": "Full style card and worked example for one template"
     },
