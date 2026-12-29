@@ -122,7 +122,7 @@ def check(beats, duration):
         d = (e - s) / speed
         out.append(dict(start=s, end=e, hit=hit, job=job, move=move, speed=speed, zoom=zoom, at=at, look=b.get("look", "scene"),
                         music=b.get("music", "auto"), sound=b.get("sound"), text=str(b.get("text") or "").strip()[:90],
-                        color=b.get("color", "red"), who=who, tension=tension, hold=bool(b.get("hold")), meme=b.get("meme"), happens=str(b.get("happens", "")), why=str(b.get("why", "")),
+                        color=b.get("color", "red"), who=who, tension=tension, hold=bool(b.get("hold")), meme=b.get("meme"), feel=b.get("feel"), happens=str(b.get("happens", "")), why=str(b.get("why", "")),
                         t0=clock, t1=clock + d, h=clock + (hit - s) / speed)); clock += d
     jobs = [b["job"] for b in out]; n = len(out)
     if "payoff" not in jobs: bad.append("There is no payoff. Find the win, the laugh or the last line this story ends on.")
@@ -199,8 +199,8 @@ def pick_sounds(beats, have, teaser=0):
     return out
 
 
-def box(text, color):
-    c = COLORS.get(color, COLORS["red"]); plain = text.replace("*", ""); size = 84 if len(plain) <= 14 else 48
+def box(text, color, big=False):
+    c = COLORS.get(color, COLORS["red"]); plain = text.replace("*", ""); size = (150 if big else 84) if len(plain) <= 14 else 48
     size = min(size, int(740 / max(1, max(map(len, plain.split("\n")))) / .58)); rows = ""
     for line in text.split("\n"):
         parts = [p for p in re.split(r"(\*[^*]+\*)", line) if p]
@@ -209,12 +209,12 @@ def box(text, color):
     return rows, size
 
 
-def overlay(t0, t1, text, color, y=TOP):
+def overlay(t0, t1, text, color, y=TOP, big=False):
     """Overlays fade in softly; start early and switch on hard so the words land exactly on the hit."""
-    rows, size = box(text, color); p = .3
+    rows, size = box(text, color, big); p = .3; pop = f"scale:calc(1 + .35*(1 - min(1,max(0,var(--t) - {p})/.12)));" if big else ""      # a shouted word lands
     return dict(type="html", layer="front", t0=round(t0 - p, 3), t1=round(t1 + p, 3), html=(
         f'<div style="position:absolute;inset:0;opacity:calc(clamp(0,(var(--t) - {p - .005:.3f})*1000,1)*clamp(0,({p + t1 - t0 - .5 / FPS:.3f} - var(--t))*1000,1))">'
-        f'<div style="position:absolute;left:130px;width:820px;top:{y}px;translate:0 -50%;display:flex;flex-direction:column;align-items:center;'
+        f'<div style="position:absolute;left:130px;width:820px;top:{y}px;translate:0 -50%;{pop}display:flex;flex-direction:column;align-items:center;'
         f"font:700 {size}px/1.17 'Avenir Next','Montserrat','Inter Tight',sans-serif\">{rows}</div></div>"))
 
 
@@ -252,9 +252,9 @@ def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None):
             elif not b["text"]: b = dict(b, text="*WASTED*")
         if pics.get(i): p["overlays"].append(pics[i])
         if b["text"]:
-            a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" else b["t0"]
+            slip = b.get("feel") == "wrong_word"; a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" or slip else b["t0"]
             z = b["t1"] if b["t1"] - a > .8 or i + 1 == len(beats) or beats[i + 1]["text"] else min(beats[i + 1]["t1"], a + 1.2)
-            p["overlays"].append(overlay(a, z, b["text"], b["color"], TOP if stacked else 1400))
+            p["overlays"].append(overlay(a, z, b["text"], b["color"], TOP if stacked else 1400, slip and len(b["text"].replace("*", "")) <= 8))
     p["moments"] = [dict(t=round(min(b["h"] + .7, b["t1"] - .1), 2), label=f"{b['job']} / {b['move']}: {b['happens']}"[:90]) for b in beats]
     if music_file: p.update(music_file=str(music_file), music_vol=1.0)
     return p

@@ -9,6 +9,8 @@
 - A sense of humour: the AI must find a truth viewers recognise and compare three ideas before it cuts. It learns from 13 approved videos
   and 11 rejected ideas with the reasons.
 - Feelings instead of effects: name what a person feels in a beat (fed up, betrayed, smug) and the zoom, meme, sound and music stop follow.
+- It listens for funny lines: a wrong word among repeated ones, and the line just before a laugh. The slip goes on screen, big. The tool warns
+  when a cut loses one. Hindi and other languages are heard only roughly, so the AI asks what was said.
 - Captions that sound machine-written, too long or too many are flagged.
 - `review_reaction` makes the AI look at its own cut shot by shot and fix it before the user sees it. Rendering waits for this.
 - Memes bring their own sound: the laughing dog laughs. The song steps back while it plays.

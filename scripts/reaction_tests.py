@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ import numpy as np
 from cuttoedit import env, reaction_edit
 from cuttoedit.engine import comedy
 from cuttoedit.engine import direct as dr
+from cuttoedit.engine import lines
 from cuttoedit.engine import reactions as rx
 
 
@@ -137,6 +139,42 @@ class ReactionTests(unittest.TestCase):
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(48000); w.writeframes((x * 32767).astype(np.int16).tobytes())
             rx.music(song, [(0, 3, 16)], 3, out)
             self.assertLess(20 * np.log10(np.sqrt((rx._pcm(out, ch=2)[4000:-4000] ** 2).mean())), -23)
+
+    def words(self, text, t=0.0, step=.4):
+        return [dict(w=w, t0=round(t + i * step, 2), t1=round(t + i * step + .3, 2)) for i, w in enumerate(text.split())]
+
+    def test_finds_the_wrong_word(self):
+        said = self.words("jump jump dash jump jump dash jumping jumped jump jump dash jump jump dash") + self.words("jam jam", 20) + self.words("okay what happened now", 30)
+        got = lines.funny(said, [32.5])
+        self.assertEqual((got[0]["kind"], got[0]["heard"], got[0]["instead_of"], got[0]["times"]), ("wrong word", "jam", "jump", 2))
+        self.assertEqual([g["heard"] for g in got[1:]], ["okay what happened now"])
+        self.assertEqual(lines.funny(self.words("the tree is the thing the one the best are you at the top are they are we are"), []), [])
+        self.assertEqual(lines.funny(self.words("we should really go over there and look"), []), [])
+
+    def test_warns_when_a_cut_loses_the_line(self):
+        found = [dict(t=20.0, until=20.7, kind="wrong word", heard="jam", instead_of="jump", times=2, laugh_after=None, loud=.9)]
+        cut = lambda a, z, **k: rx.check([beat(0, 3, "try"), beat(a, z, "fail", **k), beat(30, 33, "payoff")], 40)[0]
+        self.assertIn("loses it", lines.missed(found, cut(17, 20.2))[0])
+        self.assertIn("wrong_word", lines.missed(found, cut(17, 22))[0])
+        self.assertEqual(lines.missed(found, cut(17, 22, text="*JAMP!*", feel="wrong_word")), [])
+        self.assertEqual(lines.missed(found, cut(5, 8)), [])
+        two = rx.check([beat(17, 20.2, "fail"), beat(20.2, 22, "reaction", text="*JAMP!*", feel="wrong_word"), beat(30, 33, "payoff")], 40)[0]
+        self.assertEqual(lines.missed(found, two), [])
+        quiet, _ = comedy.feel([beat(17, 20, "fail", hit=19.8, feel="again"), beat(20, 22, "reaction", feel="wrong_word")], {"thud"})
+        self.assertEqual(quiet[0]["sound"], "none")
+
+    def test_wrong_word_is_big_and_on_the_hit(self):
+        raw, _ = comedy.feel([beat(0, 3, "reaction", hit=1, feel="wrong_word", text="*JAMP!*"), beat(3, 6, "payoff")], {"boom"})
+        beats, _, _ = rx.check(raw, 20)
+        o = rx.plan(beats, {"boom"})["overlays"][0]
+        self.assertAlmostEqual(o["t0"] + .3, 1)
+        self.assertGreater(int(re.search(r"700 (\d+)px", o["html"])[1]), 100)
+        self.assertEqual(rx.pick_sounds(beats, {"boom"})[:1], [])
+
+    def test_long_footage_is_heard_only_around_moments(self):
+        where = lines.spans([dict(t=100 * i, score=i) for i in range(1, 90)], 0, 9000)
+        self.assertLess(sum(z - a for a, z in where), 620)
+        self.assertEqual(lines.spans([], 5, 100), [(5, 100)])
 
     def direct(self, beats, **k):
         left = {t / 2: (.25, .4, .08, 1) for t in range(0, 40)}

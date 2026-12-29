@@ -57,6 +57,9 @@ editing. Never ask them to choose effects. Ask at most: which files, any song, a
 - `humour` from `find_reactions` lists what one creator approved and what the same creator rejected, with reasons. Learn the reasons.
   Never copy the lines.
 - Loud, moving people beat a clever puzzle. Several fails that grow beat one good look. One situation beats a collection.
+- Listen for slips. `funny_lines` finds a word that is nearly the one they keep saying ("jam" among many "jump") and the line just
+  before a laugh. A slip gets its own beat: `feel: "wrong_word"`, the word on screen the way it SOUNDED, no meme sound over it. It can
+  come back once more as a question. Speech recognition is English: for other languages ask the user what was said.
 - Name the feeling of each beat with `feel`. A user will never say "crash zoom": they say "her face was so funny". You translate.
 - Captions are in their voice, first person, their own mix of languages, 2 to 6 words. Repeat a line that works instead of
   inventing a new one. Never write a clever ending line: end on their words or their faces.

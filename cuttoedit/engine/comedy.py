@@ -17,6 +17,7 @@ FEELS = dict(
     blank=("a still face beside chaos: silence is the joke", "push_in", None, None, "off"),
     smug=("winning or being right, and enjoying it", "push_in", None, ["meme-rizz", "ding"], None),
     confused=("a wrong word, a lost look", "push_in", None, ["meme-quack", "boing"], None),
+    wrong_word=("a slip of the tongue: the word itself is the joke, so put it on screen, big, the way it sounded", "push_in", None, None, "off"),
     angry=("about to shout", "crash_zoom", None, ["meme-metal-gear-alert", "meme-dun-dun", "scratch"], None),
     nervous=("one last chance, everybody holds their breath", None, None, ["meme-suspense-heartbeat"], "off"),
     proud=("a win that was hard earned", None, "dancing-cat", ["meme-ding", "ding"], None),
@@ -73,6 +74,8 @@ def feel(beats, have, lengths=None):
             fresh = [s for s in pool if s not in used]
             b["sound"] = (fresh or ["none"])[0]
             if b["sound"] != "none": used.append(b["sound"])
+        nxt = out[i + 1] if i + 1 < len(out) else {}
+        if nxt.get("feel") == "wrong_word" and "sound" not in beats[i] and float(nxt.get("hit", nxt["start"])) - float(b.get("hit", b["start"])) < 1: b["sound"] = "none"      # nothing may cover the word
         said.append(f"beat {i + 1} {b['feel']}: " + (", ".join(str(x) for x in (b.get("move"), b.get("meme"), b["sound"], "music off" if b.get("music") == "off" else None) if x and x != "none") or "left alone"))
     return out, sorted(said, key=lambda s: int(s.split()[1]))
 

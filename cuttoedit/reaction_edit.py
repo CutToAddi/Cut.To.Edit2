@@ -9,6 +9,7 @@ import numpy as np
 from cuttoedit import env
 from cuttoedit.engine import comedy
 from cuttoedit.engine import direct as dr
+from cuttoedit.engine import lines
 from cuttoedit.engine import reactions as rx
 
 STORY = dict(want="what they are trying to do", obstacle="what keeps going wrong",
@@ -76,6 +77,7 @@ def find(server, video, start, end, limit, face_video, offset):
         if end - start < 5:
             raise ValueError("These two videos do not overlap")
     rows = rx.listen(path, start, end, max(1, min(int(limit), 40)))
+    said, slips = lines.clues(path, start, end if end is not None else total, rows)
     shots = []
     for r in rows:
         label = f"{int(r['t'] // 60)}:{r['t'] % 60:04.1f}"
@@ -89,7 +91,7 @@ def find(server, video, start, end, limit, face_video, offset):
             top = max(0, (b.shape[0] - a.shape[1]) // 2)
             a = np.vstack([a, b[top:top + a.shape[1]]])
         shots.append((a, label))
-    info = dict(video=str(path), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows,
+    info = dict(video=str(path), duration=round(total, 1), **(dict(offset=offset, sync_confidence=conf) if face else {}), moments=rows, funny_lines=slips, said=[f"{s['t0']:.1f} {s['say']}" for s in said][:80],
                 examples=examples(), humour=humour(), feelings={k: v[0] for k, v in comedy.FEELS.items()}, next=(
         "Think like the editor before touching anything. 1) Look at every picture and read the examples: they show how whole Reels were built. "
         "2) Find a STORY, not loud moments: someone wants something, it goes wrong more than once, it turns. Use find_reactions again with a "
@@ -97,6 +99,9 @@ def find(server, video, start, end, limit, face_video, offset):
         "how to edit. Choose, and offer at most two stories in one plain sentence each. 4) Read humour: what was approved, and what the same "
         "creator rejected and why. Prefer scenes where the people are loud and moving, not where the game is clever. 5) Write three different "
         "angles, each with a truth about people that a viewer recognises from their own life, and score them honestly. 6) Call cut_reaction. "
+        "Read funny_lines first: a wrong word or the line just before a laugh is often the whole joke. The words come from an English "
+        "model, so Hindi, Hinglish and other languages are only roughly right: look at the time, and ask the user ONE short question, such as "
+        "'At 5:02 it sounds like jam instead of jump. What was really said?' before you put it on screen. "
         "For each beat name what the person feels (feel): zooms, memes, sounds and music stops follow from it."))
     out = [json.dumps(info, ensure_ascii=False)]
     if shots:
@@ -145,6 +150,10 @@ def build(server, video, story, angles, beats, song, song_hit, song_start, face_
     offset = offset or 0
     lo, hi = min(b["start"] for b in clean), max(b["end"] for b in clean)
     level, _ = rx.features(face if audio == "face" and face else scene, lo + (offset if audio == "face" and face else 0), hi + .2 + (offset if audio == "face" and face else 0))
+    if hi - lo <= 600:                                        # did the cut lose the line everybody laughed at?
+        notes += lines.missed(lines.clues(scene, max(0, lo - 3), min(env.duration(scene), hi + 4))[1], clean)
+    for i, b in enumerate(clean, 1):
+        if b["feel"] == "wrong_word" and not b["text"]: notes.append(f"Beat {i}: feel is wrong_word, but the word is not on screen. Add it as text.")
     persons, ratio = [], 9 / 16
     cam = face or scene
     if env.FACE_MODEL.is_file():
@@ -285,8 +294,7 @@ def register(server):
         moment it lands. job: hook, setup, try, fail, reaction, payoff, breather. tension 0-10 sets how fast the shots change and must peak
         at the payoff. who: left, right or both = the face that makes this moment; leave out to follow whoever is livelier.
         feel: what that person feels; it picks the zoom, meme, sound and music stop, so prefer it to setting them by hand: disappointed,
-        overconfident, again, disaster, shocked, fed_up, laughing_at, laughing_together, betrayed, awkward, blank, smug, confused, angry,
-        nervous, proud, relieved.
+        overconfident, again, disaster, shocked, fed_up, laughing_at, laughing_together, betrayed, awkward, blank, smug, confused, wrong_word (put the word in text as it sounded), angry, nervous, proud, relieved.
         Set by hand only to override. move: none, crash_zoom (the face changes), push_in (it dawns on them), slow_motion (a look or a last run), wasted (best fail, once).
         hold=true leaves a great line or laugh uncut. Optional: speed, sound (name or "none"), music auto/on/off, color red/blue/green,
         meme (laughing-dog, dancing-cat, boxing-cat if that pack is installed; its own sound plays with it, even when sound is "none").

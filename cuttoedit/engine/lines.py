@@ -1,0 +1,122 @@
+"""What people say, and which of it is funny: a wrong word, a line that made them laugh, something shouted again and again.
+The model is English. For other languages the words are only a clue, but WHEN a line made somebody laugh is still right."""
+import functools
+import re
+
+import numpy as np
+
+from cuttoedit import env
+from cuttoedit.engine import reactions as rx
+
+
+@functools.lru_cache(maxsize=1)
+def _model():
+    import sherpa_onnx
+    p = env.PARAKEET_DIR
+    if not (p / "encoder.int8.onnx").exists(): return None
+    return sherpa_onnx.OfflineRecognizer.from_transducer(encoder=str(p / "encoder.int8.onnx"), decoder=str(p / "decoder.int8.onnx"),
+                                                         joiner=str(p / "joiner.int8.onnx"), tokens=str(p / "tokens.txt"), model_type="nemo_transducer", num_threads=4)
+
+
+def spans(moments, start, end, most=600):
+    """Where to listen: everything when it is short, otherwise around the moments that stood out."""
+    if end - start <= most: return [(start, end)]
+    out, used = [], 0.0
+    for m in sorted(moments, key=lambda m: -m.get("score", 0)):
+        if used >= most: break
+        out.append((max(start, m["t"] - 9), min(end, m["t"] + 5))); used += out[-1][1] - out[-1][0]
+    out.sort(); joined = []
+    for a, z in out:
+        if joined and a <= joined[-1][1] + 1: joined[-1][1] = max(z, joined[-1][1])
+        else: joined.append([a, z])
+    return [tuple(x) for x in joined]
+
+
+def hear(path, where):
+    """-> [{w, t0, t1}] in seconds of the file."""
+    rec = _model(); words = []
+    if rec is None: return words
+    for start, end in where:
+        x = rx._pcm(path, start, end - start, sr=16000); a = 0
+        while a < len(x) - 1600:
+            z = min(len(x), a + 28 * 16000)
+            if z < len(x):                                   # break in a quiet place, not inside a word
+                q = x[z - 8 * 16000:z]; r = (q[:len(q) // 1600 * 1600].reshape(-1, 1600) ** 2).mean(1); z = z - 8 * 16000 + int(r.argmin()) * 1600 + 800
+            s = rec.create_stream(); s.accept_waveform(16000, x[a:z]); rec.decode_stream(s); cur = None
+            for tok, ts in zip(s.result.tokens, s.result.timestamps):
+                t = start + a / 16000 + ts
+                if cur is None or tok[:1] in "▁ ":
+                    cur = dict(w=tok.lstrip("▁ "), t0=round(t, 2)); words.append(cur)
+                else: cur["w"] += tok
+                cur["t1"] = round(t + .12, 2)
+            a = z
+    return [w for w in words if re.search(r"\w", w["w"])]
+
+
+def clues(path, start, end, moments=None):
+    """-> (what was said, the funny clues). moments = what rx.listen returned, so long footage is only heard where it matters."""
+    moments = rx.listen(path, start, end) if moments is None else moments; where = spans(moments, start, end); words = hear(path, where)
+    if not words: return [], []
+    levels = [(a, rx.features(path, a, z)[0]) for a, z in where]
+    def grab(a, b):
+        for s, x in levels:
+            i = int((a - s) / .05)
+            if 0 <= i < len(x): return (x < x[i:max(i + 1, int((b - s) / .05) + 1)].max()).mean()
+        return .5
+    return sentences(words), funny(words, [m["t"] for m in moments if "laugh_like" in m["heard"]], grab)
+
+
+def missed(found, beats):
+    """Funny lines the chosen beats lose: left out near a beat, cut in half, or said without the word on screen."""
+    out = []; runs = []
+    for b in sorted(beats, key=lambda b: b["start"]):         # beats that follow on without a gap keep a line whole
+        if runs and abs(b["start"] - runs[-1][-1]["end"]) < .06: runs[-1].append(b)
+        else: runs.append([b])
+    over = lambda f: next(([b for b in r if b["start"] < f["until"] and f["t"] < b["end"]] for r in runs if r[0]["start"] <= f["t"] + .1 and f["until"] <= r[-1]["end"] + .1), [])
+    for f in found:
+        if f["kind"] != "wrong word" and not (f["laugh_after"] is not None and f["loud"] > .85): continue
+        say = f"'{f['heard']}'" + (f" instead of '{f['instead_of']}'" if "instead_of" in f else ""); inside = over(f)
+        near = [i for i, b in enumerate(beats, 1) if b["start"] - 4 < f["until"] and f["t"] < b["end"] + 4]
+        if not inside and near: out.append(f"At {f['t']:.1f}-{f['until']:.1f} s somebody says {say}, and your cut loses it (next to beat {near[0]}). Keep the whole line.")
+        elif inside and f["kind"] == "wrong word" and not any(b["text"] or b["sound"] == "bleep" for b in inside):
+            out.append(f"At {f['t']:.1f} s somebody says {say}. That slip may be the best joke here: its own beat, hit on the word, feel='wrong_word', and the word on screen as it SOUNDS.")
+    return out[:4]
+
+
+def sentences(words, gap=.9):
+    out = []
+    for w in words:
+        if out and w["t0"] - out[-1]["t1"] < gap and len(out[-1]["say"].split()) < 14 and not re.search(r"[.?!]$", out[-1]["say"]):
+            out[-1]["say"] += " " + w["w"]; out[-1]["t1"] = w["t1"]
+        else: out.append(dict(t0=w["t0"], t1=w["t1"], say=w["w"]))
+    return out
+
+
+COMMON = set("the this that they them then than there these those here have has had what when where which who why with will would was were want "
+             "you your yes yeah just like look left let get got good going gonna can come could does done down don dont one now not okay".split())
+
+
+def _far(a, b):
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        p, d[0] = d[0], i
+        for j, y in enumerate(b, 1): p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
+    return d[-1]
+
+
+def funny(words, laughs, loud=None):
+    """-> clues, best first: {t, kind, heard, ...}. laughs = [seconds]. loud = function(t0, t1) -> 0..1, how loud that word is here."""
+    plain = [re.sub(r"\W", "", w["w"].lower()) for w in words]; out = []; grab = loud or (lambda a, b: .5)
+    after = lambda t: next((round(l - t, 1) for l in sorted(laughs) if -.2 <= l - t <= 4), None)
+    for w, p in zip(words, plain):                           # nearly the word they keep saying: 'jam' among forty 'jump'
+        around = [q for v, q in zip(words, plain) if abs(v["t0"] - w["t0"]) < 30]; count = {q: around.count(q) for q in set(around)}
+        near = next((o for o in sorted(count, key=lambda q: -count[q]) if count[o] >= 5 and len(o) >= 4 and len(p) >= 3 and p not in COMMON and p != o and count[p] <= max(2, count[o] // 5)
+                     and p[0] == o[0] and not p.startswith(o[:-1]) and _far(p, o) <= 2 and abs(len(p) - len(o)) <= 2), None)
+        if near and out and out[-1]["kind"] == "wrong word" and out[-1]["heard"] == p and w["t0"] - out[-1]["until"] < 2: out[-1]["until"] = w["t1"]; out[-1]["times"] += 1; continue
+        if near: out.append(dict(t=w["t0"], until=w["t1"], kind="wrong word", heard=p, instead_of=near, times=1, laugh_after=after(w["t1"]), loud=round(float(grab(w["t0"], w["t1"])), 2)))
+    for s in sentences(words):
+        a = after(s["t1"])
+        if a is not None and not any(o["t"] - .3 <= s["t0"] <= o["until"] + .3 for o in out):
+            out.append(dict(t=s["t0"], until=s["t1"], kind="line before a laugh", heard=s["say"], laugh_after=a, loud=round(float(grab(s["t0"], s["t1"])), 2)))
+    rank = lambda o: (o["kind"] == "wrong word") * 1.0 + o.get("times", 1) * .4 + (o["laugh_after"] is not None) * .8 + o["loud"]
+    return sorted(out, key=lambda o: -rank(o))[:12]
