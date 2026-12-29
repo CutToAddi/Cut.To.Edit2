@@ -39,10 +39,10 @@ STALE = re.compile(r"at this point|plot twist|when you reali[sz]e|says it all|ch
                    r"makes the dream work|what could go wrong|it'?s giving|main character|level.{0,3}(unlocked|expert)|not all heroes|relationship goals", re.I)
 
 
-def choose(angles):
+def choose(angles, scores=None, heart=("relatable", "bare")):
     """-> (the best idea, problems). Three ideas first: the first idea is what everybody would make."""
     if not isinstance(angles, list) or any(not isinstance(a, dict) for a in angles): raise ValueError("angles must be a list of ideas")
-    bad = []
+    SCORES = scores or globals()["SCORES"]; bad = []
     if len(angles) < 3: bad.append("Write at least 3 different ideas in angles before choosing. " + "Each: truth, line, and 0-5 for " + "; ".join(f"{k} = {v}" for k, v in SCORES.items()))
     for i, a in enumerate(angles, 1):
         for k, why in (("truth", "what this shows about people, not about the game"), ("line", "the opening words on screen")):
@@ -53,9 +53,9 @@ def choose(angles):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 5: bad.append(f"idea {i}: score {k} from 0 to 5: {SCORES[k]}")
     if len({re.sub(r"\W+", " ", str(a.get("truth", "")).lower()).strip() for a in angles}) < len(angles): bad.append("Two ideas have the same truth. Look for a different one.")
     if bad: return None, bad
-    best = max(angles, key=lambda a: sum(a["scores"][k] for k in SCORES) + a["scores"]["relatable"] * .5 + a["scores"]["bare"] * .5)
+    best = max(angles, key=lambda a: sum(a["scores"][k] for k in SCORES) + sum(a["scores"][k] for k in heart) * .5)
     weak = [k for k in SCORES if best["scores"][k] < 3]
-    if weak: bad.append("Even the best idea is weak on " + "; ".join(f"{k} ({SCORES[k]})" for k in weak) + ". Do not decorate it. Find another scene with find_reactions.")
+    if weak: bad.append("Even the best idea is weak on " + "; ".join(f"{k} ({SCORES[k]})" for k in weak) + ". Do not decorate it. Look at the footage again for another one.")
     return best, bad
 
 

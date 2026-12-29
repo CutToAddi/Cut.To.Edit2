@@ -25,6 +25,17 @@ QUESTIONS = dict(
     repeat="Does any trick, sound or framing repeat without getting bigger or shorter?",
     ending="Does it end on the best reaction, soon after the payoff, with nothing left to explain? It stops dead, no fade: does it make you want to watch again?")
 SOUNDS = {s for v in comedy.FEELS.values() for s in v[3] or []} | {s for v in comedy.DESI.values() for s in v[1]}
+JOURNEY = dict(
+    feeling="Watching without sound, could a stranger say in one sentence what this felt like?",
+    hook="Would the first 2 seconds stop a thumb? Is somebody in them, or is it one more nice view?",
+    people="Do we get to know somebody, or only see places?",
+    weakest="Which shot is only pretty? Would the video be better without it?",
+    links="Does every cut have a reason: same shape, same colour, a look and what it sees, or a deliberate jump?",
+    rhythm="Is there a real burst and a real rest, or does everything last the same?",
+    moment="Is the picture on the song's biggest hit truly the best one?",
+    framing="Is every face whole and every horizon calm in 9:16?",
+    voice="Read every text. Would these people write that, or a travel agency?",
+    ending="Does the last frame make you want to see the first one again?")
 ACTIONS = {"cut_beat", "trim", "change_who", "change_hit", "change_move", "change_sound", "change_text", "change_music", "reorder", "other"}
 
 
@@ -234,8 +245,9 @@ def review(server, pid, findings):
     d, meta = server._project(pid)
     f = d / "reaction.json"
     if not f.exists():
-        raise ValueError("This project was not made with cut_reaction")
+        raise ValueError("This project was not made with cut_reaction or cut_journey")
     J = json.loads(f.read_text())
+    questions = JOURNEY if J.get("kind") == "journey" else QUESTIONS; tool = "cut_journey" if J.get("kind") == "journey" else "cut_reaction"
     if findings is None:
         plan, _ = server._plan_arg(d, None)
         p, _ = server._prepare_plan(plan, [], d)
@@ -253,17 +265,17 @@ def review(server, pid, findings):
         ims = [(im, f"{t:.1f}s") for q, t in zip(sorted(out.glob("still_*.png")), sorted(pick)) if (im := cv2.imread(str(q))) is not None]
         info = dict(story=J["story"], angle=J.get("angle"), rhythm=J["rhythm"], notes=J["notes"],
                     beats=[dict(beat=i + 1, at=f"{b['t0']:.1f}-{b['t1']:.1f}", hit=round(b["h"], 1), job=b["job"], tension=b["tension"], why=b["why"]) for i, b in enumerate(J["beats"])],
-                    questions=QUESTIONS, next=(
-            "Answer every question honestly from the pictures. Then either fix the beats and call cut_reaction again, or call "
+                    questions=questions, next=(
+            "Answer every question honestly from the pictures. Then either fix it and call " + tool + " again, or call "
             "review_reaction(project_id, findings=[{question, answer, beat, action}]) with one row per question. action is 'keep' or one of: "
             + ", ".join(sorted(ACTIONS)) + ". Most first cuts need one or two fixes. Only a cut where everything is 'keep' can be shown and rendered."))
         return [json.dumps(info, ensure_ascii=False), sheet(server, ims, 8, 170)]
     if not isinstance(findings, list) or any(not isinstance(x, dict) for x in findings):
         raise ValueError("findings must be a list of rows")
     seen = {x.get("question") for x in findings}
-    missing = [q for q in QUESTIONS if q not in seen or any(x.get("question") == q and len(str(x.get("answer", "")).strip()) < 12 for x in findings)]
+    missing = [q for q in questions if q not in seen or any(x.get("question") == q and len(str(x.get("answer", "")).strip()) < 12 for x in findings)]
     if missing:
-        return [json.dumps(dict(status="answer_first", missing={q: QUESTIONS[q] for q in missing}))]
+        return [json.dumps(dict(status="answer_first", missing={q: questions[q] for q in missing}))]
     bad = [x for x in findings if x.get("action") not in ACTIONS | {"keep"}]
     if bad:
         raise ValueError("action must be keep or one of " + ", ".join(sorted(ACTIONS)))
@@ -274,7 +286,7 @@ def review(server, pid, findings):
     c["reaction_review"] = "open" if fixes else "passed"
     (d / "choices.json").write_text(json.dumps(c))
     if fixes:
-        return [json.dumps(dict(status="fix_and_recut", fixes=fixes, next="Change those beats, call cut_reaction again, then review the new cut."), ensure_ascii=False)]
+        return [json.dumps(dict(status="fix_and_recut", fixes=fixes, next=f"Change that, call {tool} again, then review the new cut."), ensure_ascii=False)]
     return [json.dumps(dict(status="passed", next="Call storyboard(project_id), show it in plain words, and render after their OK."))]
 
 

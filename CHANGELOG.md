@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.11.0 (2026-12-29): One brain, and it can travel
+
+Give Cut To Edit the clips of a trip, a day out or a whole year and say **Make a Reel from these**. Add a song if you have one.
+
+- One way of thinking for every video. The AI sees what kind of footage it is; you never choose a mode.
+- `find_shots` looks at every clip and returns the best stretches with pictures. It spots clips that were already edited.
+- `cut_journey` starts from a feeling, not a list of places. Every shot needs a job and a reason, or the plan is sent back.
+- Long and short shots are mixed, very short ones come in groups, and your best picture lands on the biggest hit of the song. Other cuts are not
+  forced onto the beat. `cut_to_music` stays for beat montages of products, outfits and events.
+- Real sound can come through the song, colours from different phones are pulled gently together, and faces stay in the 9:16 frame.
+- The same self-review as reaction videos, with its own questions. Rendering waits for it.
+- Taught by measuring eight travel films cut by cut. 91 MCP tools.
+
 ## 2.10.1 (2026-12-29): Indian memes, and funnier edits for everyone
 
 - 22 Indian memes are built in: nine pictures (Kehna kya chahte ho, Baburao, Control Uday and others) and 13 sounds (Moye moye, dhol, shehnai and others).

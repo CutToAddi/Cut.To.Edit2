@@ -1,0 +1,16 @@
+{
+ "how": "Learned by measuring eight travel films cut by cut. Copy the thinking, never a shot, a line or the music.",
+ "one_idea": "A trip video is one feeling, not a list of places. A beautiful shot that does not help the feeling is cut.",
+ "films": [
+  {"about": "Only trains, in several cities", "opening": "dark tunnel, long", "idea": "one subject carries everything", "order": "seven metro maps in a row, then the insides of carriages, then platforms", "ending": "the tunnel again, then one ticket on black", "middle_shot_s": 1.5},
+  {"about": "A summer in several countries", "opening": "one hill, seven seconds", "idea": "one small person in a huge place", "order": "a person, then only water or sky", "ending": "a quiet house at dusk", "middle_shot_s": 3.2},
+  {"about": "A city in 54 seconds", "opening": "a calm window for 4.7 s, then flashes of 0.16 to 0.5 s", "idea": "details nobody photographs", "order": "burst, rest on a woman's face, burst; a red roof, then red food", "ending": "an early street comes back, then an empty crossing", "middle_shot_s": 0.6},
+  {"about": "A couple all over the world", "opening": "the picture starts small and grows", "idea": "every place is about the two of them", "order": "far away, then hands and faces", "ending": "the longest hug", "middle_shot_s": 1.1},
+  {"about": "A desert country", "opening": "fire in a cave, then curtains open to daylight", "idea": "shapes answer each other", "order": "triangle windows, instrument strings, a cave mouth; a balloon, the sun", "ending": "fast pictures, then one long view", "middle_shot_s": 1.0},
+  {"about": "Friends on holiday, on small film", "opening": "somebody waves at us", "idea": "it feels like finding an old home movie", "order": "a view, then a friend in front of it", "ending": "the moon", "middle_shot_s": 1.5},
+  {"about": "Friends, told as a voice message", "opening": "the first line of the message", "idea": "somebody is missed", "order": "words and pictures disagree a little", "ending": "one portrait of every friend, then all together", "middle_shot_s": 3.0},
+  {"about": "A mountain valley and its people", "opening": "the land from above, then one walker", "idea": "the people are the place", "order": "valley, monk, hands on a page, again and again", "ending": "faces and mountains at 0.3 to 0.5 s, then one man looking at it all", "middle_shot_s": 1.2}
+ ],
+ "music": "Only one of the eight is clearly cut to the beat. In the others the beat is kept for the reveal, the start of a burst and the peak.",
+ "never": ["every place in the order it was filmed, with equal time", "a transition effect on every cut", "slow motion on everything", "three wide views in a row", "a clip that is only pretty", "a fade out: stop on a strong frame so it loops"]
+}
