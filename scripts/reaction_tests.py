@@ -122,6 +122,14 @@ class ReactionTests(unittest.TestCase):
         self.assertAlmostEqual(leave, 1)                                        # both corners taken after the cut: leave on the cut
         self.assertEqual(dr.clear_spot([shot(0, 2, "split_both")], [person(.5, .5)], 0, 2, 300, 280, True)[0], 135)
 
+    def test_text_moves_off_a_face(self):
+        person = lambda x, y: {t / 2: (x, y, .16, 0) for t in range(20)}
+        shot = lambda view: dict(t0=0, t1=2, start=0, speed=1, view=view, r0=[0, 0, 1, 1], r1=[0, 0, 1, 1], ease="hold")
+        self.assertEqual(dr.text_height([shot("full_close")], [person(.5, .3)], 0, 2, 500, 200, True), 900)
+        low = dr.text_height([shot("full_close")], [person(.5, .42)], 0, 2, 500, 200, True)
+        self.assertGreater(low - 100, .42 * 1920 + .5 * .16 * 1920)
+        self.assertEqual(dr.text_height([shot("full_close")], [], 0, 2, 500, 200, True), 900)
+
     def test_flags_machine_captions(self):
         clean = lambda t: rx.check([beat(0, 3, "try", text=t), beat(3, 6, "payoff")], 20)[0]
         self.assertTrue(comedy.captions(clean("At this point it's her *HOBBY*")))

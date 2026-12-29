@@ -293,21 +293,32 @@ def _at(s, t):
     return [a + (b - a) * k for a, b in zip(s["r0"], s["r1"])]
 
 
-def clear_spot(ss, persons, t0, t1, w, h, stacked, text=False):
-    """-> (left, top, until, size): a place for a meme picture that never touches a face, for as long as that is true."""
-    low = rx.TOP - 60 if stacked else 860; spots = [(x, y, k) for k in (1, .8, .65) for x, y in ((135, low - h * k), (945 - w * k, low - h * k), (135, 230), (945 - w * k, 230))]      # on the wall or the game, never on a body
-    def hit(x, y, t, w, h):
-        s = next((s for s in ss if s["t0"] - 1e-6 <= t < s["t1"]), None)
-        if text and x < 950 and x + w > 130 and y < rx.TOP + 70 and y + h > rx.TOP - 55: return True
-        if s is None: return False
-        split = stacked and not s["view"].startswith("full"); oy, ph = (rx.TOP, rx.H - rx.TOP) if split else (0, rx.H); r = _at(s, t - s["t0"])
-        if split and y + h > rx.TOP - 20 and y < rx.TOP: return True                     # not across the seam
-        if not stacked and not persons: return False
-        for p in persons:
-            cx, cy, fh, _ = where(p, *(2 * [s["start"] + (t - s["t0"]) * s["speed"]])); fx, fy, f = (cx - r[0]) / r[2] * rx.W, oy + (cy - r[1]) / r[3] * ph, fh / r[3] * ph
-            if not 0 <= fx <= rx.W: continue                                          # only a slice of them is in the picture
-            if x < fx + f * .42 and x + w > fx - f * .42 and y < fy + f * .75 and y + h > max(oy, fy - f * .9): return True
-        return False
+def on_face(ss, persons, stacked, t, x, y, w, h, seam=True):
+    """Would a box at x, y cover a face (or, with seam, lie across the two pictures) at time t of the finished video?"""
+    s = next((s for s in ss if s["t0"] - 1e-6 <= t < s["t1"]), None)
+    if s is None: return False
+    split = stacked and not s["view"].startswith("full"); oy, ph = (rx.TOP, rx.H - rx.TOP) if split else (0, rx.H); r = _at(s, t - s["t0"])
+    if seam and split and y + h > rx.TOP - 20 and y < rx.TOP: return True
+    for p in persons:
+        cx, cy, fh, _ = where(p, *(2 * [s["start"] + (t - s["t0"]) * s["speed"]])); fx, fy, f = (cx - r[0]) / r[2] * rx.W, oy + (cy - r[1]) / r[3] * ph, fh / r[3] * ph
+        if not 0 <= fx <= rx.W: continue                                          # only a slice of them is in the picture
+        if x < fx + f * .42 and x + w > fx - f * .42 and y < fy + f * (.75 if seam else .55) and y + h > max(oy, fy - f * .9): return True
+    return False
+
+
+def text_height(ss, persons, t0, t1, w, h, stacked):
+    """Middle of the text box: its usual place, or lower when a face is there. One height for as long as the text stays."""
+    usual = rx.TOP if stacked else 1400
+    for y in (usual, usual + 130, usual + 260, usual + 390):
+        if y + h / 2 > 1540: break                                                # Instagram's own text starts here
+        if not any(on_face(ss, persons, stacked, t, (rx.W - w) / 2, y - h / 2, w, h, False) for t in np.arange(t0, t1, .1)): return y
+    return usual
+
+
+def clear_spot(ss, persons, t0, t1, w, h, stacked, text=0):
+    """-> (left, top, until, size): a place for a meme picture that never touches a face, for as long as that is true. text = height of a text box shown with it."""
+    low = rx.TOP - 60 if stacked else 860; spots = [(x, y, k) for k in (1, .8, .65) for x, y in ((135, low - h * k), (945 - w * k, low - h * k), (135, 230), (945 - w * k, 230))]
+    hit = lambda x, y, t, w, h: (text and y < text + 70 and y + h > text - 55) or on_face(ss, persons, stacked, t, x, y, w, h)
     best = None
     for x, y, k in spots:
         until = next((t for t in np.arange(t0, t1, .1) if hit(x, y, t, w * k, h * k)), t1)

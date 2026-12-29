@@ -238,10 +238,10 @@ def sprite(name, t0, t1, stacked, place=None):
                    f'background-size:{c * 100}% {r * 100}%;background-position:calc(mod(var(--f),{c})*{100 / (c - 1):.4f}%) calc(round(down,var(--f)/{c},1)*{100 / (r - 1):.4f}%)"></div>')
 
 
-def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None):
+def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None, height=None):
     pics = {}
     for i, b in enumerate(beats):                             # no room for the picture means no sound of it either
-        if b["meme"] and (MEMES / "sprites.json").exists(): pics[i] = sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked, place and (lambda *a, b=b: place(*a, bool(b["text"]))))
+        if b["meme"] and (MEMES / "sprites.json").exists(): pics[i] = sprite(b["meme"], b["h"], min(b["t1"], b["h"] + 2.2), stacked, place and (lambda *a, b=b: place(*a, (TOP if stacked else 1400) if b["text"] else 0)))
     beats = [dict(b, meme=None) if i in pics and not pics[i] else b for i, b in enumerate(beats)]
     p = dict(template="reaction", captions=[], cards=[], overlays=[], sfx=pick_sounds(beats, have, teaser), shake=[], fx=[], music_choice="none")
     for i, b in enumerate(beats):
@@ -254,7 +254,9 @@ def plan(beats, have, music_file=None, stacked=False, teaser=0, place=None):
         if b["text"]:
             slip = b.get("feel") == "wrong_word"; a = b["h"] if b["job"] in ("fail", "payoff") or b["move"] == "wasted" or slip else b["t0"]
             z = b["t1"] if b["t1"] - a > .8 or i + 1 == len(beats) or beats[i + 1]["text"] else min(beats[i + 1]["t1"], a + 1.2)
-            p["overlays"].append(overlay(a, z, b["text"], b["color"], TOP if stacked else 1400, slip and len(b["text"].replace("*", "")) <= 8))
+            big = slip and len(b["text"].replace("*", "")) <= 8; rows, size = box(b["text"], b["color"], big); lines_ = b["text"].replace("*", "").split("\n")
+            y = height(a, z, min(820, size * (.62 * max(map(len, lines_)) + 1)), size * 1.6 * len(lines_)) if height else TOP if stacked else 1400
+            p["overlays"].append(overlay(a, z, b["text"], b["color"], y, big))
     p["moments"] = [dict(t=round(min(b["h"] + .7, b["t1"] - .1), 2), label=f"{b['job']} / {b['move']}: {b['happens']}"[:90]) for b in beats]
     if music_file: p.update(music_file=str(music_file), music_vol=1.0)
     return p

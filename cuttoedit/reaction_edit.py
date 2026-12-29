@@ -181,7 +181,8 @@ def build(server, video, story, angles, beats, song, song_hit, song_start, face_
             mine = [s for s in ss if s["beat"] == i and not s.get("teaser")]
             b["t0"], b["t1"] = mine[0]["t0"], mine[-1]["t1"]
     teaser = sum(s["t1"] - s["t0"] for s in ss if s.get("teaser"))
-    plan = rx.plan(clean, have, None, bool(face), teaser, lambda t0, t1, w, h, text: dr.clear_spot(ss, persons, t0, t1, w, h, bool(face), text))
+    plan = rx.plan(clean, have, None, bool(face), teaser, lambda t0, t1, w, h, text: dr.clear_spot(ss, persons, t0, t1, w, h, bool(face), text),
+                   lambda t0, t1, w, h: dr.text_height(ss, persons, t0, t1, w, h, bool(face)))
     rhythm = dr.measure(ss, plan["sfx"], [o["t0"] + .3 for o in plan["overlays"]])
     win = next((b["h"] for b in reversed(clean) if b["job"] == "payoff"), None)
     if win is not None and total - win > 3:
