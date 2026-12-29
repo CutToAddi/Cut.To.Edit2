@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cut To Edit: your edit, in one sentence</title>
-<meta name="description" content="The AI video editor inside Claude, ChatGPT, Codex and Antigravity. Say one line, pick a style, approve a storyboard, get a finished short. Free.">
+<meta name="description" content="The AI video editor inside Claude, ChatGPT, Codex and Antigravity. Say one line, pick a style, approve a storyboard, get a finished short. Talking videos, gameplay reactions and trips. Free.">
 <meta property="og:title" content="Cut To Edit: your edit, in one sentence.">
 <meta property="og:description" content="Just tell AI what you want. The video editor inside Claude, ChatGPT, Codex and Antigravity. Free.">
 <meta property="og:image" content="media/after.jpg">
@@ -129,7 +129,7 @@
         <h3>Say the line.</h3><p>In Claude, ChatGPT, Codex or Antigravity. That's the whole setup.</p></article>
       <article class="card"><span class="idx">[02]</span>
         <div class="vis vis-styles"><img src="media/style-split-screen.jpg" alt="" loading="lazy"><img src="media/style-infotainment.jpg" alt="" loading="lazy" class="picked"><img src="media/style-premium-launch.jpg" alt="" loading="lazy"></div>
-        <h3>Pick a style.</h3><p>Six looks, six exact Style Mixer presets, a reel link to clone, or describe a look and get your own style. Mix and match any of them.</p></article>
+        <h3>Pick a style.</h3><p>Seven looks, six exact Style Mixer presets, a reel link to clone, or describe a look and get your own style. Mix and match any of them.</p></article>
       <article class="card"><span class="idx">[03]</span>
         <div class="vis vis-brand"><b>Aa</b><span class="sw" style="--s:#141414"></span><span class="sw" style="--s:#EF3B2C"></span><span class="sw" style="--s:#1E6BFF"></span><span class="sw" style="--s:#E9E3D6"></span></div>
         <h3>Make it yours.</h3><p>Your fonts, brand colours and stock clips. Only if you want.</p></article>
@@ -173,7 +173,7 @@
 
 <!-- 7. STYLES: six looks, hover to watch -->
 <section class="styles" id="styles" aria-labelledby="styles-h">
-  <h2 id="styles-h" class="fade">Six styles. <em>Pick yours.</em></h2>
+  <h2 id="styles-h" class="fade">Seven styles. <em>Pick yours.</em></h2>
   <p class="styles-hint fade"><span class="hint-desk">Hover a style to watch it.</span><span class="hint-touch">Tap a style to watch it.</span></p>
   <div class="style-grid">
     <article class="sty fade" tabindex="0" aria-label="Infotainment style preview">
@@ -225,6 +225,38 @@
       <p class="sty-for"><b>Use it for</b> Lifestyle, study, self-improvement, calm storytelling</p>
     </article>
   </div>
+  <div class="game fade" id="gaming">
+    <div class="game-copy">
+      <span class="idx">[07] <b class="game-new">New</b></span>
+      <h3>Reaction &amp; Gaming</h3>
+      <p class="sty-look">The game on top, your faces below. It finds the story between you, closes in on the reaction, stops the song on a fail and lands it on the win.</p>
+      <p class="sty-for"><b>Use it for</b> Gaming, couples, friends, fails, funny vlogs</p>
+      <ul class="game-list">
+        <li>Lines up your gameplay and camera by sound</li>
+        <li>WASTED, slow motion, the laughing dog and the dancing cat</li>
+        <li>Indian memes for Hindi and Hinglish videos</li>
+        <li>Watches its own cut and fixes weak moments before you see it</li>
+      </ul>
+      <p class="game-say"><span>Say</span> Make a funny Reel from this</p>
+    </div>
+    <div class="game-phones">
+      <article class="sty" tabindex="0" aria-label="Power couple preview">
+        <figure class="phone sty-phone"><video class="hover-play" src="media/gaming-power-couple.mp4" poster="media/gaming-power-couple.jpg" muted loop playsinline preload="none" aria-label="Reaction and Gaming style example: Power couple"></video>
+          <span class="sty-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span class="hint-desk">Hover to play</span><span class="hint-touch">Tap to play</span></span></figure>
+        <p class="game-cap">Power couple</p>
+      </article>
+      <article class="sty" tabindex="0" aria-label="The professor preview">
+        <figure class="phone sty-phone"><video class="hover-play" src="media/gaming-professor.mp4" poster="media/gaming-professor.jpg" muted loop playsinline preload="none" aria-label="Reaction and Gaming style example: The professor"></video>
+          <span class="sty-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span class="hint-desk">Hover to play</span><span class="hint-touch">Tap to play</span></span></figure>
+        <p class="game-cap">The professor</p>
+      </article>
+      <article class="sty" tabindex="0" aria-label="Main kaise mara?! preview">
+        <figure class="phone sty-phone"><video class="hover-play" src="media/gaming-kaise-mara.mp4" poster="media/gaming-kaise-mara.jpg" muted loop playsinline preload="none" aria-label="Reaction and Gaming style example: Main kaise mara?!"></video>
+          <span class="sty-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span class="hint-desk">Hover to play</span><span class="hint-touch">Tap to play</span></span></figure>
+        <p class="game-cap">Main kaise mara?!</p>
+      </article>
+    </div>
+  </div>
   <div class="style-guide fade" aria-label="Which style should I pick?">
     <p class="guide-q">Not sure? <em>Start here.</em></p>
     <ul>
@@ -234,6 +266,8 @@
       <li><span>Teaching calmly, or a podcast clip</span><b>Notebook Explainer</b></li>
       <li><span>Sharing a strong opinion or busting a myth</span><b>Lime Spotlight</b></li>
       <li><span>Calm, premium talk: lifestyle or study</span><b>Paper &amp; Gold</b></li>
+      <li><span>Playing a game, or reacting with someone</span><b>Reaction &amp; Gaming</b></li>
+      <li><span>Clips from a trip or a day out</span><b>Say “Make a Reel from these”</b></li>
       <li><span>Love someone else's look</span><b>Paste their reel link</b></li>
     </ul>
   </div>
@@ -323,10 +357,13 @@
   <details><summary>Is it really free?</summary><p>Yes. For personal and commercial videos.</p></details>
   <details><summary>Does my video get uploaded?</summary><p>No. Everything is edited on your own computer.</p></details>
   <details><summary>How long does it take?</summary><p>The storyboard in about a minute. The final video in 10 to 30.</p></details>
-  <details><summary>What do I need?</summary><p>A Windows or Mac laptop with 8 GB RAM, Claude, ChatGPT (Plus or higher), Codex or Antigravity, and a vertical clip of you talking.</p></details>
+  <details><summary>What do I need?</summary><p>A Windows or Mac laptop with 8 GB RAM, Claude, ChatGPT (Plus or higher), Codex or Antigravity, and your footage: a vertical clip of you talking, a gameplay recording or clips from a trip.</p></details>
   <details><summary>Does it work with ChatGPT?</summary><p>Yes. Run the ChatGPT starter, then add the private address it prints as an app in ChatGPT's developer mode. Your video still stays on your computer.</p></details>
   <details><summary>How do I get new features?</summary><p>Cut To Edit tells you in the chat when a new version is out. Say "update Cut To Edit" and it installs itself, in Claude Desktop too. Then restart the app. Your styles and projects are kept. (On Claude Desktop 1.7.1 or older, download the file below one last time; after that updates are automatic.)</p></details>
   <details><summary>I'm new to editing. Will I still get a good result?</summary><p>Yes. Say "community styles" to use looks shared by experienced editors, with their names on them. Made a style you love? Say "share my style" and everyone can use it after a quick review.</p></details>
+  <details><summary>Can it edit my gameplay?</summary><p>Yes. Give it your gameplay and, if you have one, a recording of your faces, then say "make a funny Reel from this". It lines the two up by their sound, finds the story between the people, and picks the zooms, memes, sounds and song stops. Then it reviews its own cut before you see the storyboard. Long recordings are fine.</p></details>
+  <details><summary>Does it understand Hindi and Hinglish?</summary><p>Yes, in reaction and gaming videos. It needs an extra speech model (564 MB, one time), and asks you before downloading it. Lines come back the way you type them, like "ab idhar kya karna hai". Check a fast, shouted line before it goes on screen.</p></details>
+  <details><summary>Can it make a Reel from my trip?</summary><p>Yes. Add the clips and a song if you like, and say "Make a Reel from these". It looks at every clip, picks the shots that fit the feeling, and puts your best picture on the biggest moment of the song.</p></details>
   <details><summary>Can it copy a reel I love?</summary><p>Yes, with any footage. Pick "Clone this reel" or paste any link (Instagram, YouTube, TikTok, Facebook, X and more), then add your clips. It copies the reel shot by shot: every shot length, cut, whip and zoom, when text appears and the colour grade. It also uses the reel's own music at the same timing, so your clips cut exactly where the reel cuts on the same song. It puts close-ups where the reel has close-ups, makes whips move the same way and draws text the reel's way. Then it scores the result against the reel, fixes what it can on its own (new footage where a cut doesn't show, stronger colour), and shows you both side by side with a "how close is it" score. Your clips replace every shot, and the downloaded video is deleted. If Instagram wants a login, it asks you first.</p></details>
   <details><summary>Can I mix two styles?</summary><p>Yes. Keep the style you love and borrow one thing from another: a transition, a text style, a colour look or the music feel. Say "mix" after you pick a style. There are also six exact presets for clip and photo montages: Digicam Recap, Director's Cut, STRIDE, One Day, Nested Photo Loop and Photo Portal.</p></details>
   <details><summary>Can it edit my clips to my own song?</summary><p>Yes. That's how it works now. Give it your song and it listens first: the tempo, every beat, the drop and the quiet and loud parts. Then it cuts your clips on the beats. Calm parts get longer shots, the cuts speed up into the drop, and the drop lands with a hit. Under a talking video, the drop lands right after your hook. Or, for a song you can't publish, it makes an original track in the same tempo and feel.</p></details>
