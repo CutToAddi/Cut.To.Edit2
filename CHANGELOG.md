@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11.1 (2026-12-31): Official website
+
+Visit [Cut To Edit](https://cuttoedit.pages.dev) for styles, examples and installation instructions. The plugin and installer now point to the same website.
+
 ## 2.11.0 (2026-12-29): One brain, and it can travel
 
 Give Cut To Edit the clips of a trip, a day out or a whole year and say **Make a Reel from these**. Add a song if you have one.
@@ -53,7 +57,7 @@ Give Cut To Edit your gameplay and camera recordings and ask for a Gaming Memes 
 
 ## 2.9.1 (2026-12-21): Google Antigravity support
 
-[Connect Cut To Edit to Google Antigravity](https://cuttoedit.netlify.app/?app=antigravity#install), share your footage and a reference, then say **Make mine like this.**
+[Connect Cut To Edit to Google Antigravity](https://cuttoedit.pages.dev/?app=antigravity#install), share your footage and a reference, then say **Make mine like this.**
 
 - Use the same 83 MCP tools for local editing, review and export in Antigravity.
 - Register an existing installation with `cuttoedit setup-antigravity`. Setup backs up the configuration and preserves other servers.
@@ -251,7 +255,7 @@ To get started, ask Cut To Edit to learn a style from a reference video and chec
 - Safe by design: updates come only from the official GitHub repo over HTTPS, are size-checked, unpacked only into
   ~/.cuttoedit/app, must start cleanly before they're used, and the built-in version is the automatic fallback if an
   update ever fails to load. If an update needs brand-new packages, you're asked to reinstall the file instead.
-- The website now lives at cuttoedit.netlify.app (the old address still works).
+- Updated the website address for installation instructions.
 
 ## 1.7.1 (2026-12-11): Claude Desktop fix and privacy hardening
 - **Fixed for Claude Desktop:** the "Edit my video with Cut To Edit" starter was blocked with "prompt

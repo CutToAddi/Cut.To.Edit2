@@ -1920,7 +1920,7 @@ def _install_kind():
 
 UPDATE_CACHE = {}
 RAW = "https://raw.githubusercontent.com/prashdev/Cut.To.Edit/main"
-DOWNLOAD_MCPB = "https://cuttoedit.netlify.app/download/CutToEdit.mcpb"
+DOWNLOAD_MCPB = "https://cuttoedit.pages.dev/download/CutToEdit.mcpb"
 
 
 def _vt(v): return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3])
