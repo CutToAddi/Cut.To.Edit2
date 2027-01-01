@@ -21,6 +21,10 @@ dependencies = [
   "yt-dlp[default,curl-cffi]>=2026.6",
 ]
 
+[project.urls]
+Homepage = "https://cuttoedit.pages.dev"
+Repository = "https://github.com/prashdev/Cut.To.Edit"
+
 [project.scripts]
 cuttoedit = "cuttoedit.server:main"
 cuttoedit-gaming = "cuttoedit.engine.gaming_auto:main"

@@ -1,6 +1,6 @@
 CUT TO EDIT - AI video editor for Claude
 =========================================
-Website: https://cuttoedit.netlify.app/
+Website: https://cuttoedit.pages.dev/
 Source, licence and help: https://github.com/prashdev/Cut.To.Edit
 
 INSTALL (Claude Desktop)

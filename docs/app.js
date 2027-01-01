@@ -63,7 +63,7 @@
   let acc = 0; const packed = raw.map(([a, b]) => { const l = acc; acc += b - a; return l; });
   const v1 = raw.map(([a, b], k) => mk('v1', a, b - a, 'thumb', '', '#3b3f73'));
   const a1 = raw.map(([a, b], k) => mk('a1', a, b - a, '', wave(30, k + 3), '#2f7d6f'));
-  v1.forEach((c, k) => c.style.setProperty('--img', `url(media/${['before', 'sb0', 'sb1', 'sb3', 'sb4', 'sb5'][k]}.jpg)`));
+  v1.forEach((c, k) => c.style.setProperty('--img', `url(media/${['before', 'sb0', 'sb1', 'sb3', 'sb4', 'after'][k]}.jpg)`));
   const gaps = raw.slice(0, -1).map(([a, b], k) => mk('v1', b, raw[k + 1][0] - b, 'gap', '<span>pause</span>'));
   const razors = raw.slice(1).map(([a]) => { const r = document.createElement('i'); r.className = 'razor'; lanes.v1.append(r); return r; });
   const caps = [[1, 8, 'YOUR EDIT'], [10, 9, 'IN ONE'], [21, 10, 'SENTENCE'], [33, 11, 'NO TIMELINE'], [46, 9, '30 MIN'], [57, 16, 'CUT TO EDIT']].map(([l, w, t]) => mk('v2', l, w, '', `<span>${t}</span>`, 'var(--amber)'));
@@ -141,7 +141,7 @@
     const stop = () => { card.classList.remove('playing'); v.pause(); };
     card.addEventListener('mouseenter', e => { if (matchMedia('(hover:hover)').matches) play(); });
     card.addEventListener('mouseleave', e => { if (matchMedia('(hover:hover)').matches) stop(); });
-    card.addEventListener('focus', play); card.addEventListener('blur', stop);
+    card.addEventListener('focus', () => { if (card.matches(':focus-visible')) play(); }); card.addEventListener('blur', stop);
     card.addEventListener('click', () => { if (!matchMedia('(hover:hover)').matches) card.classList.contains('playing') ? stop() : play(); });
     card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.classList.contains('playing') ? stop() : play(); } });
   });

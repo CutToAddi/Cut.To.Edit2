@@ -6,7 +6,7 @@
 Turn a raw talking-to-camera clip into a finished short, inside Claude, ChatGPT, Codex or Google Antigravity.</p>
 
 <p align="center">
-  <a href="https://cuttoedit.netlify.app/">Website</a> ·
+  <a href="https://cuttoedit.pages.dev/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="CHATGPT.md">ChatGPT setup</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -86,12 +86,12 @@ and the storyboard has been approved.
 
 ## Install
 
-Installation steps for every app are on the website: **[cuttoedit.netlify.app/#install](https://cuttoedit.netlify.app/#install)**.
+Installation steps for every app are on the website: **[cuttoedit.pages.dev/#install](https://cuttoedit.pages.dev/#install)**.
 The first run downloads about 700 MB of speech and video models, once.
 
 ### Claude Desktop (Windows / macOS)
 
-1. Open the website's [Install section](https://cuttoedit.netlify.app/#install) and follow the **Claude Desktop** steps.
+1. Open the website's [Install section](https://cuttoedit.pages.dev/#install) and follow the **Claude Desktop** steps.
 2. In Claude Desktop the extension is installed from **Settings › Desktop app › Manage** (next to Extensions) **›
    Advanced settings › Install Extension…**. Older Claude Desktop versions: **Settings › Extensions**.
 3. Click **Install** and make sure the switch is on.
@@ -113,7 +113,7 @@ Works in the ChatGPT app on the web with a Plus, Pro, Business, Enterprise or Ed
 ChatGPT can only reach tools on a public https address, so Cut To Edit starts on your computer and opens a private,
 temporary tunnel to it. Your video still never leaves your computer.
 
-1. Follow the **ChatGPT** steps in the website's [Install section](https://cuttoedit.netlify.app/#install) to start
+1. Follow the **ChatGPT** steps in the website's [Install section](https://cuttoedit.pages.dev/#install) to start
    Cut To Edit. It shows an address like `https://some-words.trycloudflare.com/<secret>/mcp`. Keep that window open.
 2. In ChatGPT: **Settings › Security and login › Developer mode** (on some accounts **Settings › Apps › Advanced
    settings**), switch it on.
@@ -147,7 +147,7 @@ The generated folder contains the local executable path. Regenerate it if the ex
 ### Codex
 
 Works in the Codex desktop app, the Codex CLI and the IDE extension (they share one settings file). Follow the
-**Codex** steps in the website's [Install section](https://cuttoedit.netlify.app/#install), then quit Codex completely
+**Codex** steps in the website's [Install section](https://cuttoedit.pages.dev/#install), then quit Codex completely
 and open it again.
 
 Codex starts Cut To Edit straight from your computer, with no tunnel or web address. To set it up by hand, add this to
@@ -337,7 +337,7 @@ cuttoedit/            the MCP server and editing engine (Python)
   engine/             cut, transcribe, compose, music, sfx + HTML/JS graphics (templates/*.js)
   templates/          the 6 styles (template.json, example plan, preview)
 bundle/               Claude Desktop extension manifest and build script
-docs/                 the website (published at cuttoedit.netlify.app)
+docs/                 the website (published at cuttoedit.pages.dev)
 install/              setup scripts used by the website's install steps
 ```
 
