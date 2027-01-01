@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.12.0 (2027-01-01): Horizontal videos and long YouTube videos
+
+Say **Make a horizontal video from these** or **Edit this for YouTube**. From one minute to an hour.
+
+- Four horizontal templates, 1920x1080: Travel Film, Clean Talk, Beauty Steps and Long Story.
+- `find_story` listens to long footage and gives it back as numbered lines. Lines that were said twice are marked.
+- `cut_wide` cuts from a story: a hook, parts that each answer one question, and graphics on the exact word. Pauses and fillers go, small zooms hide
+  the jumps, b-roll plays over the voice, and vertical clips are shown whole.
+- `review_wide` shows the finished pictures and asks an editor's questions. Rendering waits for it.
+- `render_wide` writes the video, a `.srt` subtitles file and YouTube chapters. Only pictures with a graphic are written twice, so long videos stay possible.
+- Pacing was measured on six horizontal YouTube videos. Nothing from them is included. 95 MCP tools.
+
 ## 2.11.0 (2026-12-29): One brain, and it can travel
 
 Give Cut To Edit the clips of a trip, a day out or a whole year and say **Make a Reel from these**. Add a song if you have one.

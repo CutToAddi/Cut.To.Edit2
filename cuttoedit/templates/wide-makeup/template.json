@@ -1,0 +1,129 @@
+{
+ "id": "wide-makeup",
+ "label": "Beauty Steps",
+ "format": "16:9",
+ "tagline": "Horizontal get-ready-with-me. Script title, numbered steps, product names with shade and price, soft captions, quick close-ups.",
+ "best_for": [
+  "makeup tutorials",
+  "get ready with me",
+  "skincare and hair",
+  "product reviews"
+ ],
+ "avoid_for": [
+  "serious business talks"
+ ],
+ "tags": [
+  "makeup",
+  "beauty",
+  "grwm",
+  "skincare",
+  "horizontal",
+  "16:9",
+  "youtube"
+ ],
+ "energy": 3,
+ "pace": {
+  "length_s": "60-1200",
+  "shot_s": "1.6-2.4 s, longer while a product is applied",
+  "caption_words": "full captions, one line"
+ },
+ "palette": {
+  "rose": "#C2415F",
+  "cream": "#FFF6F1",
+  "ink": "#3A1620"
+ },
+ "fonts": {
+  "title": "Playball",
+  "body": "Poppins"
+ },
+ "signature_moves": [
+  {
+   "name": "Name the product",
+   "when": "it is first held up",
+   "how": "product with the exact shade or price in note, as the speaker said it"
+  },
+  {
+   "name": "Number the step",
+   "when": "a new part of the face",
+   "how": "sections named after the step"
+  },
+  {
+   "name": "Close look",
+   "when": "texture, swatch, blending",
+   "how": "cutaway of a close-up clip, or a second angle"
+  }
+ ],
+ "never": [
+  "a product name nobody confirmed",
+  "smoothing or changing the face",
+  "captions over the mouth or eyes"
+ ],
+ "wide": {
+  "rules": {
+   "open_per_min": [
+    18,
+    30
+   ],
+   "aim": "first minute 24 to 26 cuts a minute, later about 18; median shot 1.6 to 2.4 s",
+   "longest_open_s": 4,
+   "longest_s": 7,
+   "still_s": 9,
+   "zooms": [
+    1.0,
+    1.22,
+    1.08,
+    1.35
+   ],
+   "drift": false,
+   "chapter": "tag",
+   "captions": "full",
+   "sounds": true
+  },
+  "style": {
+   "kind": "beauty",
+   "bars": 0,
+   "shade": 0.35,
+   "theme": {
+    "headWeight": "400",
+    "headTrack": "0",
+    "text": "#fff",
+    "round": "30px",
+    "dot": "50%",
+    "head": "Playball",
+    "accentFont": "Playball",
+    "body": "Poppins",
+    "num": "Poppins",
+    "accent": "#C2415F",
+    "onAccent": "#fff",
+    "panel": "#FFF6F1",
+    "panelText": "#3A1620",
+    "rule": "rgba(58,22,32,.14)",
+    "card": "#FFF6F1",
+    "cardText": "#3A1620",
+    "wordFont": "Poppins",
+    "wordWeight": "800",
+    "quote": "400 84px/1.15 Playball",
+    "stepFont": "400 84px/1.1 Playball",
+    "placeFont": "600 44px/1.1 Poppins"
+   },
+   "caption": "font:600 33px/1.2 Poppins;color:#fff;background:rgba(194,65,95,.86);padding:13px 32px;border-radius:99px"
+  }
+ },
+ "captions": {
+  "style": "written by cut_wide"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "stickers": [],
+ "look": {
+  "grade": "as filmed",
+  "transition": "hard cuts"
+ },
+ "sound": {
+  "music": "one song the user owns, low under the voice",
+  "rule": "up between chapters, down when somebody talks"
+ },
+ "defaults": {}
+}

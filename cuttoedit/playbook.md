@@ -42,7 +42,8 @@ There is one brain. You look at the footage and see what kind of video it is. Ne
 |---|---|---|
 | people react: gaming, couples, friends, fails | 'Reaction editing' below | find_reactions, cut_reaction |
 | a trip, a day out, a recap, many clips | 'Trips and recaps' below | find_shots, cut_journey |
-| one person talks to camera | the guided conversation below | start_project |
+| horizontal 16:9, YouTube, or anything longer than about 3 minutes | 'Horizontal and long videos' below | find_story, cut_wide, review_wide, render_wide |
+| one person talks to camera, for a vertical Reel | the guided conversation below | start_project |
 
 The same for all of them:
 1. *What is this really about?* A truth or a feeling, said in one sentence. The place, the game or the topic is only where it happens.
@@ -64,6 +65,30 @@ The same for all of them:
 5. `sound: true` on a laugh, a wave or a train: real sound over the song makes it a memory instead of an advert.
 6. One small title at most: the place, a date, or a word somebody said. `review_reaction`, fix, then `storyboard`.
 No song? Ask once if they have one. If not, cut to the real sound.
+
+## Horizontal and long videos
+Use this when the user says horizontal, YouTube, long or 16:9, when the clips are horizontal and nobody asked for a Reel, or when the video is longer
+than about 3 minutes. If it could be either, ask once: "Horizontal for YouTube, or vertical for Reels?" Gaming stays with 'Reaction editing'.
+
+| Template | For | Feels like |
+|---|---|---|
+| `wide-travel` | trips, places, films without talking | wide cinema bars, one small title, long quiet shots, then a run on the song |
+| `wide-talk` | talking head, tips, podcast solo | small zooms on the jumps, big words beside the face, cards between points |
+| `wide-makeup` | makeup, skincare, get ready with me | script title, numbered steps, product names with shade, soft captions |
+| `wide-story` | YouTube essays, tutorials, vlogs, 5 to 60 minutes | cold open, chapters, numbers and quotes, calm after the first minute |
+
+1. `find_story(clips, extra, language)`. Read EVERY line, also the next pages (`more`). `extra` = b-roll and photos.
+2. Say in one sentence what the viewer gets. That is the promise; a line that does not serve it goes.
+3. Hook: one or two lines from anywhere that raise the biggest question, 5 to 15 s. Do not answer it there. No hello, no "in this video".
+4. Parts: each answers one question and has a title of at most 40 letters. Order them so that the answer to one raises the next. Drop repeats
+   (keep the better take, usually the later), false starts and side roads. Longer is not better.
+5. Graphics only on a line that names a thing, a number or a turn, in the speaker's words. Never invent a number, a price or a shade. In the
+   first minute something changes every 3 to 5 s, later every 6 to 9 s is enough. Show a real thing with `cutaway` before you write about it.
+6. `cut_wide`. Pauses, fillers, zooms, framing, chapters and sound follow from your choices. Read `notes`.
+7. `review_wide`. Look at every picture, answer every question, fix, look again. A change sends only what changes: `cut_wide(project_id, change_visuals=...)`.
+8. Show the user the pictures, the chapters and the length. After their yes: `render_wide(project_id, approved=true)`, then `render_status`. They get the
+   video, a `.srt` for YouTube subtitles and the chapters for the description.
+A film without talking: `find_shots(clips, song)`, think as in 'Trips and recaps', then `cut_wide(template="wide-travel", shots=..., title=...)`.
 
 ## Reaction editing (gaming, couples, friends, fails, funny vlogs)
 
