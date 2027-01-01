@@ -357,6 +357,21 @@ Third-party models, fonts and libraries keep their own licences: see [THIRD_PART
 Made by [Prasheek Kamble](https://github.com/prashdev). Questions and
 bug reports go in [Issues](https://github.com/prashdev/Cut.To.Edit/issues).
 
+## Horizontal and long videos
+
+Attach your footage and say **Edit this for YouTube** or **Make a horizontal video from these**. Cut To Edit listens to everything, finds the hook, drops
+pauses and repeats, cuts it into parts, and shows you the pictures before it renders. You get a 1920x1080 video, a subtitles file and YouTube chapters.
+
+| Template | For |
+|---|---|
+| **Travel Film** | Trips and places. Wide cinema bars, one small title, long quiet shots, then a fast run on the song. |
+| **Clean Talk** | Talking head and tips. Small zooms, big words beside your face, cards between points. |
+| **Beauty Steps** | Makeup and get ready with me. Numbered steps, product names with shade, soft captions. |
+| **Kids Pop** | Kids, parenting and hospital videos. Full-screen cartoon slates with 208 characters, bouncy letters and its own ukulele track. |
+| **Long Story** | YouTube essays, tutorials and vlogs, 5 to 60 minutes. Cold open, chapters, numbers and quotes. |
+
+English works out of the box. Hindi and Marathi need the optional language model.
+
 ## Trips and recaps
 
 Attach the clips of a trip, a day out or a whole year, add a song if you like, and say **Make a Reel from these**. Cut To Edit looks at every clip, finds

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.12.0 (2027-01-01): Horizontal videos and long YouTube videos
+
+Say **Make a horizontal video from these** or **Edit this for YouTube**. From one minute to an hour.
+
+- Four horizontal templates, 1920x1080: Travel Film, Clean Talk, Beauty Steps and Long Story.
+- `find_story` listens to long footage and gives it back as numbered lines. Lines that were said twice are marked.
+- `cut_wide` cuts from a story: a hook, parts that each answer one question, and graphics on the exact word. Pauses and fillers go, small zooms hide
+  the jumps, b-roll plays over the voice, and vertical clips are shown whole.
+- `review_wide` shows the finished pictures and asks an editor's questions. Rendering waits for it.
+- `render_wide` writes the video, a `.srt` subtitles file and YouTube chapters. Only pictures with a graphic are written twice, so long videos stay possible.
+- Kids Pop, a fifth horizontal style for kids and parenting videos: 208 moving cartoon characters, nine kinds of full-screen slates that open on the
+  spoken word, stickers for the talking shot, and its own music. Titles can be Hindi or Marathi. `kids_pop_guide` explains it to the AI.
+- Pacing was measured on six horizontal YouTube videos. Nothing from them is included. 96 MCP tools.
+
 ## 2.11.1 (2026-12-31): Official website
 
 Visit [Cut To Edit](https://cuttoedit.pages.dev) for styles, examples and installation instructions. The plugin and installer now point to the same website.

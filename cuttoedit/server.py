@@ -45,7 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
-    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. For a trip, a day out or a recap made of clips use find_shots, cut_journey, review_reaction. It is one way of thinking: read 'The brain' in the playbook, pick the kind of video yourself and never ask the user to. Make the editing choices yourself: the user may not know editing. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. For a trip, a day out or a recap made of clips use find_shots, cut_journey, review_reaction. For horizontal 16:9, YouTube or any video longer than about 3 minutes (talking head, makeup, travel, essay, vlog) use find_story, cut_wide, review_wide, render_wide (kids and parenting: kids_pop_guide, template kids-pop). It is one way of thinking: read 'The brain' in the playbook, pick the kind of video yourself and never ask the user to. Make the editing choices yourself: the user may not know editing. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -205,7 +205,7 @@ def _templates():
     for base in (env.PKG / "templates", env.USER_TEMPLATES):
         if base.is_dir():
             for f in sorted(base.glob("*/template.json"), key=lambda p: (p.parent.name == "gaming-memes", p)):
-                if base == env.USER_TEMPLATES and f.parent.name == "gaming-memes" and "gaming-memes" in out:
+                if base == env.USER_TEMPLATES and f.parent.name in ("gaming-memes", "kids-pop") and f.parent.name in out:
                     continue  # A legacy manual install must not shadow the bundled helper.
                 try: t = json.loads(f.read_text(encoding="utf-8")); t["_dir"] = str(f.parent); out[t["id"]] = t
                 except Exception: pass
@@ -271,6 +271,7 @@ def _prepare_plan(plan, words, project_dir=None):
     if tid:
         T = _templates().get(tid)
         if not T: raise ValueError(f"unknown template '{tid}'. Call list_templates.")
+        if "wide" in T: raise ValueError(f"{T['label']} is a horizontal 16:9 template. Use find_story, then cut_wide(template='{tid}').")
         d = json.loads(json.dumps(T.get("defaults", {})))
         theme = {**d.pop("theme", {}), **plan.get("theme", {})}
         base.update(d); base["theme"] = theme
@@ -1444,6 +1445,7 @@ def community_styles(search: str = ""):
         b = cm.preview(x["id"], COMMUNITY_DIR)
         im = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR) if b else None
         if im is None: im = np.full((480, 540, 3), 40, np.uint8)
+        if im.shape[1] / im.shape[0] > 1.5: p = round((im.shape[1] / 540 * 480 - im.shape[0]) / 2); im = cv2.copyMakeBorder(im, p, p, 0, 0, cv2.BORDER_CONSTANT, value=(20, 20, 20))     # horizontal styles keep their shape
         im = cv2.resize(im, (540, 480)); bar = np.full((70, 540, 3), 20, np.uint8)
         cv2.putText(bar, f"{i}. {str(x.get('label', x['id']))[:26]}", (12, 48), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2, cv2.LINE_AA)
         tiles.append(np.vstack([bar, im]))
@@ -1683,7 +1685,9 @@ def look_at(project_id: str, times: list[float]) -> Image:
 
 
 def _preview_impl(project_id: str, plan: dict | None, times: list[float]) -> list:
-    d, meta = _project(project_id); words = json.loads((d / "words.json").read_text())
+    d, meta = _project(project_id)
+    if (d / "wide.json").exists(): raise ValueError("This is a horizontal project. Use review_wide, then render_wide.")
+    words = json.loads((d / "words.json").read_text())
     if meta.get("composition"):
         if plan:raise ValueError("Use auto_reframe or select_best_shots for a composition")
         return [director.preview(sys.modules[__name__],d,meta,json.loads((d/"plans/current.json").read_text()),times)]
@@ -2048,6 +2052,7 @@ def show_styles():
         pv = Path(t["_dir"]) / "preview.jpg"
         im = cv2.imread(str(pv)) if pv.exists() else None
         if im is None: im = np.full((480, 540, 3), 40, np.uint8)
+        if im.shape[1] / im.shape[0] > 1.5: p = round((im.shape[1] / 540 * 480 - im.shape[0]) / 2); im = cv2.copyMakeBorder(im, p, p, 0, 0, cv2.BORDER_CONSTANT, value=(20, 20, 20))     # horizontal styles keep their shape
         im = cv2.resize(im, (540, 480)); bar = np.full((70, 540, 3), 20, np.uint8)
         cv2.putText(bar, f"{i}. {t['label']}", (12, 48), cv2.FONT_HERSHEY_SIMPLEX, 1.05, (255, 255, 255), 2, cv2.LINE_AA)
         tiles.append(np.vstack([bar, im]))
@@ -2550,6 +2555,8 @@ def render(project_id: str, plan: dict | None = None, holds: list[dict] | None =
     d, meta = _project(project_id)
     if (d/"automatic.json").exists():
         raise ValueError("Automatic project. Show review_auto_edit and wait for user approval before approve_and_export.")
+    if (d/"wide.json").exists():
+        raise ValueError("This is a horizontal project. Use review_wide, then render_wide.")
     plan, _ = _plan_arg(d, plan, "render")
     return _queue_render(d,meta,plan,holds,music,output_path)
 
@@ -2611,6 +2618,8 @@ from cuttoedit import reaction_edit
 reaction_edit.register(sys.modules[__name__])
 from cuttoedit import journey_edit
 journey_edit.register(sys.modules[__name__])
+from cuttoedit import wide_edit
+wide_edit.register(sys.modules[__name__])
 from cuttoedit import reference_gate
 reference_gate.register(sys.modules[__name__])
 auto_edit.register(sys.modules[__name__])

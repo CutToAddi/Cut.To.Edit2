@@ -66,9 +66,9 @@ def look(path, detector=None, most=5):
 
 
 # ------------------------------------------------------------------ deciding
-def check(shots, lengths, feeling, opening, ending):
+def check(shots, lengths, feeling, opening, ending, most=80):
     """-> (clean shots, problems, notes). Problems send it back; notes are questions for the editor."""
-    if not isinstance(shots, list) or not 5 <= len(shots) <= 80: raise ValueError("Give 5 to 80 shots")
+    if not isinstance(shots, list) or not 5 <= len(shots) <= most: raise ValueError(f"Give 5 to {most} shots")
     bad, notes, out = [], [], []
     if len(str(feeling or "").split()) < 3: bad.append("Say what this felt like in one sentence. Everything that does not help it is cut.")
     if opening not in OPENINGS: bad.append("opening must be one of: " + "; ".join(f"{k} = {v}" for k, v in OPENINGS.items()))
@@ -115,13 +115,13 @@ def check(shots, lengths, feeling, opening, ending):
     return out, bad, notes
 
 
-def lay(shots, lengths, beats=(), hit=None):
+def lay(shots, lengths, beats=(), hit=None, pace=PACE):
     """Give every shot its length and place (t0, t1, end). Only the moment and the start and end of each burst sit on the beat.
     -> (length, second of the song at 0). hit = the second of the song that must land on the moment."""
     wave = (1.0, .86, 1.12, .93, 1.07); d = []; grid = np.asarray(beats, float); gap = float(np.median(np.diff(grid))) if len(grid) > 2 else 0
     for i, s in enumerate(shots):
-        x = PACE[s["pace"]] * wave[i % 5]
-        if i == 0 and s["pace"] == "hold": x = 1.5
+        x = pace[s["pace"]] * wave[i % 5]
+        if i == 0 and s["pace"] == "hold" and pace is PACE: x = 1.5
         if s["moment"]: x = max(x, 1.7)
         if i == len(shots) - 1: x = max(x, 1.6)
         s["room"] = (lengths[s["clip"]] - s["start"]) / s["speed"]; d.append(max(.2, min(x, s["room"])))

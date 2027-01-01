@@ -1,0 +1,128 @@
+{
+ "id": "wide-talk",
+ "label": "Clean Talk",
+ "format": "16:9",
+ "tagline": "Horizontal talking head. Tight cuts, small zooms on every jump, big words beside your face, full-screen cards between points.",
+ "best_for": [
+  "talking head videos",
+  "tips and advice",
+  "business and education",
+  "podcast solo clips"
+ ],
+ "avoid_for": [
+  "silent montages"
+ ],
+ "tags": [
+  "talking head",
+  "horizontal",
+  "16:9",
+  "youtube",
+  "tips"
+ ],
+ "energy": 4,
+ "pace": {
+  "length_s": "45-900",
+  "shot_s": "2-3 s in the first minute, 5-7 s later",
+  "caption_words": "1-3 words beside the face"
+ },
+ "palette": {
+  "card": "#F3EFE6",
+  "ink": "#16150F",
+  "accent": "#FF5B2E"
+ },
+ "fonts": {
+  "title": "Inter Tight 800",
+  "body": "Inter Tight"
+ },
+ "signature_moves": [
+  {
+   "name": "Word beside the face",
+   "when": "the one word a viewer should remember",
+   "how": "word on that line, side opposite the face"
+  },
+  {
+   "name": "Card between points",
+   "when": "every new point",
+   "how": "sections with short titles"
+  },
+  {
+   "name": "Show it",
+   "when": "somebody names a real thing",
+   "how": "cutaway, 2 to 4 s"
+  }
+ ],
+ "never": [
+  "a word that repeats the whole sentence",
+  "the same zoom twice in a row",
+  "text over the face"
+ ],
+ "wide": {
+  "rules": {
+   "open_per_min": [
+    14,
+    26
+   ],
+   "aim": "first minute 16 to 18 cuts a minute, later 7 to 11; median shot 2.2 to 2.5 s at the start, about 3 to 7 s later",
+   "longest_open_s": 5,
+   "longest_s": 9,
+   "still_s": 12,
+   "zooms": [
+    1.0,
+    1.16,
+    1.06,
+    1.24
+   ],
+   "drift": true,
+   "chapter": "card",
+   "card_s": 1.7,
+   "captions": "none",
+   "sounds": true
+  },
+  "style": {
+   "kind": "talk",
+   "bars": 0,
+   "shade": 0.6,
+   "theme": {
+    "headWeight": "800",
+    "headTrack": "-.02em",
+    "text": "#fff",
+    "round": "22px",
+    "dot": "50%",
+    "head": "Inter Tight",
+    "accentFont": "Inter Tight",
+    "body": "Inter Tight",
+    "num": "Inter Tight",
+    "accent": "#FF5B2E",
+    "onAccent": "#16150F",
+    "panel": "#F3EFE6",
+    "panelText": "#16150F",
+    "rule": "rgba(22,21,15,.14)",
+    "card": "#F3EFE6",
+    "cardText": "#16150F",
+    "wordFont": "Inter Tight",
+    "wordWeight": "900",
+    "quote": "800 72px/1.12 'Inter Tight'",
+    "stepFont": "800 64px/1.1 'Inter Tight'",
+    "placeFont": "800 50px/1.1 'Inter Tight'"
+   },
+   "caption": "font:700 42px/1.25 'Inter Tight';text-shadow:0 2px 4px rgba(0,0,0,.6),0 2px 18px rgba(0,0,0,.6)"
+  }
+ },
+ "captions": {
+  "style": "written by cut_wide"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "stickers": [],
+ "look": {
+  "grade": "as filmed",
+  "transition": "hard cuts"
+ },
+ "sound": {
+  "music": "one song the user owns, low under the voice",
+  "rule": "up between chapters, down when somebody talks"
+ },
+ "defaults": {}
+}

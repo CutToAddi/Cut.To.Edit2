@@ -1,0 +1,163 @@
+{
+ "id": "kids-pop",
+ "label": "Kids Pop",
+ "tagline": "Horizontal. Full-screen cartoon slates for kids and parenting videos: 208 characters with faces, bouncy letters, pastel backgrounds, and back to the speaker between ideas.",
+ "best_for": [
+  "kids channels",
+  "parenting and hospital explainers",
+  "long talking-head lessons that need a visual for every point"
+ ],
+ "avoid_for": [
+  "serious corporate films",
+  "moody or cinematic edits"
+ ],
+ "tags": [
+  "16:9",
+  "widescreen",
+  "kids",
+  "animation",
+  "characters",
+  "slates",
+  "motion graphics",
+  "explainer",
+  "colourful"
+ ],
+ "energy": 4,
+ "pace": {
+  "cuts_per_min": "about 9 slates a minute, plus stickers on the talking shot",
+  "caption_words": "no running captions; 1-4 words per slate",
+  "slate_s": "hero 4 s, items 6 s, number 4 s, tag 3 s (middle values of 14 finished videos)",
+  "cards_per_30s": "4-5 slates; speaker visible about a third of the time (15-55% depending on how much the speaker demonstrates)"
+ },
+ "palette": {
+  "ink": "#2F2A78",
+  "orange": "#F5893B",
+  "red": "#EE3A5E",
+  "green": "#66BE4B",
+  "cyan": "#19AEE8",
+  "purple": "#83409F",
+  "yellow": "#FFC61A",
+  "backgrounds": "sky, mint, peach, lilac, butter, pink, lime, sun"
+ },
+ "fonts": {
+  "headlines": "Fredoka Bold (bundled in fonts/)",
+  "labels": "Fredoka Bold"
+ },
+ "stickers": [
+  "name (lower-third name strap)",
+  "bubble (speech bubble)",
+  "tag (coloured pill)",
+  "title (sticker headline)",
+  "circle (hand-drawn ring around an object)",
+  "step (numbered picture beside a live demonstration)",
+  "character"
+ ],
+ "sound": {
+  "music": "its own ukulele track, low under the voice, unless the user gives a song",
+  "rule": "one soft pop, ding or shimmer per slate at most. No whooshes."
+ },
+ "signature_moves": [
+  {
+   "name": "Show what is being said",
+   "when": "every noun, step, number or choice in the script",
+   "how": "Pick the slate: hero (one thing), choice (A or B), items (2-8 things or do/don't), number (amounts, 'every 2-3 hours'), timer (counts up to a number), chain (process), track (eyes follow a card), logo (open and close). Search kids_pop_guide for a character that matches the word."
+  },
+  {
+   "name": "Land on the word",
+   "when": "every title, label and character",
+   "how": "Set at / title_at / art_at to the spoken word, e.g. \"~soap\". Nothing may appear before it is said."
+  },
+  {
+   "name": "Speaker window",
+   "when": "new section, or a line with no visual",
+   "how": "speaker slate: the talking shot stays live inside a rounded frame beside a two-line title. Set window to where the person stands."
+  },
+  {
+   "name": "Back to the speaker",
+   "when": "at least every 15-20 s",
+   "how": "2-3 s of the full talking shot with one sticker (bubble, tag, title or circle), placed clear of the face."
+  },
+  {
+   "name": "Missing picture",
+   "when": "no character in assets.json matches the word",
+   "how": "Say so and ask before drawing a new one (MAKE_NEW_ASSETS.md). Never use a picture that means something else."
+  }
+ ],
+ "never": [
+  "whoosh or swish sounds, or a sound on every movement",
+  "more than one idea on a slate",
+  "facts, numbers or medical advice the speaker did not say",
+  "text or stickers over the speaker's face",
+  "dimming, blurring or tinting the speaker's shot",
+  "two slates in a row with the same background",
+  "famous cartoon characters or other channels' artwork",
+  "a character that blends into its background: use an outline or change its colour",
+  "no slate may sit empty: something must be on it within 1 s, and something new every 2 s"
+ ],
+ "format": "16:9",
+ "captions": {
+  "style": "written by cut_wide"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "look": {
+  "grade": "as filmed",
+  "transition": "three colour rings"
+ },
+ "defaults": {},
+ "wide": {
+  "rules": {
+   "open_per_min": [
+    0,
+    40
+   ],
+   "aim": "about 9 slates a minute, covering 45 to 70% of the video; the speaker comes back at least every 25 s",
+   "longest_open_s": 5,
+   "longest_s": 9,
+   "still_s": 12,
+   "zooms": [
+    1.0,
+    1.1
+   ],
+   "drift": false,
+   "chapter": "none",
+   "card_s": 1.7,
+   "captions": "none",
+   "sounds": false,
+   "lead_s": 3,
+   "back": "#FFE07A",
+   "end_s": 3.5
+  },
+  "style": {
+   "kind": "kids",
+   "bars": 0,
+   "shade": 0.6,
+   "theme": {
+    "headWeight": "800",
+    "headTrack": "-.02em",
+    "text": "#fff",
+    "round": "22px",
+    "dot": "50%",
+    "head": "Inter Tight",
+    "accentFont": "Inter Tight",
+    "body": "Inter Tight",
+    "num": "Inter Tight",
+    "accent": "#EE3A5E",
+    "onAccent": "#16150F",
+    "panel": "#F3EFE6",
+    "panelText": "#2F2A78",
+    "rule": "rgba(22,21,15,.14)",
+    "card": "#F3EFE6",
+    "cardText": "#2F2A78",
+    "wordFont": "Inter Tight",
+    "wordWeight": "900",
+    "quote": "800 72px/1.12 'Inter Tight'",
+    "stepFont": "800 64px/1.1 'Inter Tight'",
+    "placeFont": "800 50px/1.1 'Inter Tight'"
+   },
+   "caption": "font:700 42px/1.25 'Inter Tight';text-shadow:0 2px 4px rgba(0,0,0,.6),0 2px 18px rgba(0,0,0,.6)"
+  }
+ }
+}
