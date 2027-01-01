@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Cut To Edit: graphics for horizontal 16:9 videos. window.look(style) once, then window.draw(graphic, seconds) -> [left, top, right, bottom] or null -->
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' file:; font-src file: data:; img-src file: data:; script-src 'unsafe-inline' file:">
+<link rel="stylesheet" href="fonts.css">
+<style>
+html,body{margin:0;width:1920px;height:1080px;background:transparent;overflow:hidden}
+#s{position:absolute;inset:0;color:var(--text);font-family:var(--body);-webkit-font-smoothing:antialiased}
+.a{position:absolute}.w{white-space:nowrap}
+.clip{overflow:hidden;display:block}.clip>span{display:block}
+</style></head><body><div id="s"></div>
+<script>
+const S = document.getElementById('s'); let L = {};
+const C = x => Math.max(0, Math.min(1, x)), out = x => 1 - Math.pow(1 - C(x), 4), E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+window.look = l => { L = l; for (const [k, v] of Object.entries(l.theme || {})) document.documentElement.style.setProperty('--' + k, v); };
+// how far in (0..1) and how far out (0..1) a graphic is
+const life = (g, t, d = .5) => { const D = g.t1 - g.t0; return [out(t / d), C((D - t) / .22)]; };
+const rise = (html, p, css = '') => `<span class="clip" style="padding:.06em 0 .14em;margin:-.06em 0 -.14em;${css}"><span style="transform:translateY(${((1 - p) * 110).toFixed(2)}%)">${html}</span></span>`;
+const side = g => g.side === 'left' ? 'left' : 'right';
+const edge = () => L.bars ? Math.round((1080 - 1920 / L.bars) / 2) : 0;
+const shade = (o, from = 'bottom') => L.shade ? `<div class="a" data-bg style="left:0;right:0;${from}:0;height:420px;opacity:${o};background:linear-gradient(${from === 'bottom' ? 0 : 180}deg,rgba(0,0,0,${L.shade}),transparent)"></div>` : '';
+
+const kinds = {
+  // ---------------------------------------------------------------- the name of the video
+  title(g, t) {
+    const [p, q] = life(g, t, .7), k = L.kind;
+    if (k === 'film') { const sp = .34 - .08 * out(t / 2.5);
+      return `<div class="a w" style="left:0;width:1920px;top:540px;transform:translateY(-50%);text-align:center;opacity:${Math.min(C(t / .6), q)};text-shadow:0 1px 24px rgba(0,0,0,.55)">
+        <div style="font:400 62px/1.2 var(--head);letter-spacing:${sp}em;margin-right:-${sp}em;text-transform:uppercase">${E(g.text)}</div>${g.note ? `<div style="margin-top:20px;font:italic 400 32px/1 var(--accentFont);letter-spacing:.04em;opacity:.9">${E(g.note)}</div>` : ''}</div>`; }
+    if (k === 'beauty') return `<div class="a w" style="left:0;width:1920px;top:560px;text-align:center;transform:translateY(-50%) rotate(-3deg) scale(${(.94 + .06 * p).toFixed(4)});opacity:${Math.min(C(t / .25), q)}">
+        <div style="font:400 ${fit(g.text, 190, 1500, .46)}px/1 var(--head);color:#fff;text-shadow:0 6px 0 var(--accent),0 10px 40px rgba(60,10,20,.45)">${E(g.text)}</div>${g.note ? `<div style="display:inline-block;margin-top:26px;padding:12px 30px;border-radius:99px;background:var(--accent);color:var(--onAccent);font:600 34px/1 var(--body)">${E(g.note)}</div>` : ''}</div>`;
+    const ws = E(g.text).split(' '), n = ws.length;
+    return `${shade(q)}<div class="a" style="left:110px;width:1500px;bottom:${110 + edge()}px;opacity:${q}">${g.note ? `<div style="font:700 38px/1 var(--body);color:var(--accent);margin-bottom:22px;opacity:${p}">${E(g.note)}</div>` : ''}
+      <div style="font:var(--headWeight) ${fit(g.text, 128, 2700, .5)}px/1.02 var(--head);letter-spacing:var(--headTrack);color:#fff;text-wrap:balance">${ws.map((w, i) => rise(w, out((t - i * .5 / n) / .5), 'display:inline-block;vertical-align:top;')).join(' ')}</div></div>`; },
+  // ---------------------------------------------------------------- a new part: fills the screen, or a small tag over the picture
+  card(g, t) {
+    const D = g.t1 - g.t0, p = out((t - .08) / .5), q = C((D - t) / .18), film = L.kind === 'film', n = g.number ? String(g.number).padStart(2, '0') : '';
+    if (film) return `<div class="a" style="inset:0;background:#000"></div><div class="a w" style="left:0;width:1920px;top:540px;transform:translateY(-50%);text-align:center;opacity:${Math.min(C(t / .35), q)};font:400 54px/1 var(--head);letter-spacing:.4em;text-indent:.4em;text-transform:uppercase">${E(g.text)}</div>`;
+    return `<div class="a" style="inset:0;background:var(--card)"></div><div class="a" style="left:110px;right:110px;bottom:110px;color:var(--cardText);opacity:${q}">
+      <div style="height:6px;background:var(--accent);width:${(1700 * out(t / .6)).toFixed(1)}px;margin-bottom:44px"></div><div style="display:flex;align-items:flex-end;gap:60px">
+      <div style="flex:1;font:var(--headWeight) ${fit(g.text, 176, 2500, .5)}px/1 var(--head);letter-spacing:var(--headTrack)">${rise(E(g.text), p)}</div>${n ? `<div style="font:500 64px/1 var(--num);color:var(--accent);opacity:${p}">${n}</div>` : ''}</div></div>`; },
+  tag(g, t) { const [p, q] = life(g, t); return kinds.step(g, t); },
+  // ---------------------------------------------------------------- who is talking
+  lower(g, t) { const [p, q] = life(g, t); return `${shade(Math.min(p, q))}<div class="a" style="left:110px;bottom:${96 + edge()}px;opacity:${q}"><div style="font:var(--headWeight) 62px/1.1 var(--head);letter-spacing:var(--headTrack);color:#fff">${rise(E(g.text), p)}</div>${g.note ? `<div style="margin-top:8px;font:500 32px/1.2 var(--body);color:#fff;opacity:${.85 * out((t - .15) / .5)}">${E(g.note)}</div>` : ''}<div style="margin-top:20px;height:5px;width:${(220 * p).toFixed(1)}px;background:var(--accent)"></div></div>`; },
+  // ---------------------------------------------------------------- one or two words beside the face
+  word(g, t) {
+    const [p, q] = life(g, t, .28), ws = E(g.text).split(' '), lines = ws.length > 2 && g.text.length > 11 ? [ws.slice(0, Math.ceil(ws.length / 2)).join(' '), ws.slice(Math.ceil(ws.length / 2)).join(' ')] : ws.length === 2 ? ws : [ws.join(' ')];
+    const size = fit(lines.reduce((a, b) => a.length > b.length ? a : b), 150, 720, .56), s = side(g);
+    if (L.kind === 'beauty') return `<div class="a w" style="${s}:110px;top:190px;text-align:${s};font:400 ${size * 1.05}px/.95 var(--head);color:#fff;text-shadow:0 5px 0 var(--accent),0 8px 30px rgba(60,10,20,.5);opacity:${q};transform:rotate(-4deg) scale(${.9 + .1 * p})">${lines.join('<br>')}</div>`;
+    return `<div class="a w" style="${s}:110px;top:${150 + edge()}px;text-align:${s};opacity:${q};font:var(--wordWeight) ${size}px/.98 var(--wordFont);letter-spacing:var(--headTrack);text-shadow:0 4px 30px rgba(0,0,0,.45)">${lines.map((l, i) => `<div style="color:${i === lines.length - 1 ? 'var(--accent)' : '#fff'}">${rise(l, out((t - i * .09) / .3))}</div>`).join('')}</div>`; },
+  // ---------------------------------------------------------------- things that are counted off, one by one
+  list(g, t) {
+    const [p, q] = life(g, t), s = side(g), w = 700;
+    return `<div class="a" style="${s}:${(90 - (1 - p) * 60).toFixed(1)}px;top:540px;width:${w}px;transform:translateY(-50%);opacity:${Math.min(C(t / .2), q)};background:var(--panel);color:var(--panelText);border-radius:var(--round);padding:46px 52px;box-sizing:border-box">
+      ${g.text ? `<div style="font:var(--headWeight) 50px/1.1 var(--head);letter-spacing:var(--headTrack);margin-bottom:30px">${E(g.text)}</div>` : ''}${g.items.map((x, i) => { const k = out((t - g.at[i]) / .4); return `<div style="display:flex;gap:26px;align-items:baseline;padding:16px 0;${i ? 'border-top:2px solid var(--rule)' : ''}"><span style="font:700 34px/1.2 var(--num);color:var(--accent);opacity:${.3 + .7 * k};min-width:34px">${i + 1}</span><span style="font:600 38px/1.25 var(--body);opacity:${k};transform:translateX(${((1 - k) * 24).toFixed(1)}px)">${E(x)}</span></div>`; }).join('')}</div>`; },
+  // ---------------------------------------------------------------- a number somebody said
+  stat(g, t) {
+    const [p, q] = life(g, t, .9), s = side(g), m = String(g.value).match(/^(\D*)([\d.,]+)(.*)$/); let v = E(g.value);
+    if (m) { const raw = m[2].replace(/,/g, ''), dec = (raw.split('.')[1] || '').length, x = parseFloat(raw) * out(t / .55); v = E(m[1]) + x.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: m[2].includes(',')}) + E(m[3]); }
+    return `<div class="a w" style="${s}:110px;top:540px;transform:translateY(-50%);text-align:${s};opacity:${Math.min(C(t / .15), q)};text-shadow:0 4px 34px rgba(0,0,0,.5)"><div style="font:var(--wordWeight) ${fit(g.value, 250, 780, .58)}px/.95 var(--wordFont);letter-spacing:var(--headTrack);color:var(--accent);font-variant-numeric:tabular-nums">${v}</div>${g.text ? `<div style="margin-top:14px;white-space:normal;max-width:720px;${s === 'right' ? 'margin-left:auto;' : ''}font:600 42px/1.2 var(--body);color:#fff">${E(g.text)}</div>` : ''}</div>`; },
+  quote(g, t) { const ws = E(g.text).split(' '), q = life(g, t)[1]; return `${shade(Math.min(C(t / .3), q))}<div class="a" style="left:110px;width:1500px;bottom:${120 + edge()}px;opacity:${q};font:var(--quote);color:#fff;text-wrap:balance">${ws.map((w, i) => `<span style="opacity:${out((t - i * .06) / .35)}">${w} </span>`).join('')}${g.note ? `<div style="margin-top:24px;font:600 30px/1 var(--body);color:var(--accent)">${E(g.note)}</div>` : ''}</div>`; },
+  // ---------------------------------------------------------------- what it is, and the detail people ask for in the comments
+  product(g, t) { const [p, q] = life(g, t), s = side(g);
+    return `<div class="a" style="${s}:90px;top:${90 + edge()}px;max-width:640px;opacity:${Math.min(C(t / .2), q)};transform:translateY(${((1 - p) * -24).toFixed(1)}px);background:var(--panel);color:var(--panelText);border-radius:var(--round);padding:28px 38px 30px"><div style="font:600 42px/1.15 var(--body)">${E(g.text)}</div>${g.note ? `<div style="margin-top:8px;font:500 30px/1.25 var(--body);opacity:.72">${E(g.note)}</div>` : ''}</div>`; },
+  step(g, t) { const [p, q] = life(g, t), n = g.number;
+    return `<div class="a w" style="left:90px;top:${90 + edge()}px;display:flex;align-items:center;gap:26px;opacity:${Math.min(C(t / .15), q)}">${n ? `<div style="width:104px;height:104px;border-radius:var(--dot);display:grid;place-items:center;background:var(--accent);color:var(--onAccent);font:700 54px/1 var(--num);transform:scale(${p})">${E(n)}</div>` : ''}<div style="font:var(--stepFont);color:#fff;letter-spacing:var(--headTrack);text-shadow:0 3px 24px rgba(0,0,0,.55)">${rise(E(g.text), out((t - .1) / .5))}</div></div>`; },
+  place(g, t) { const [p, q] = life(g, t, .8), o = Math.min(C(t / .5), q);
+    return `<div class="a w" style="left:110px;bottom:${84 + edge()}px;opacity:${o};color:#fff;text-shadow:0 2px 22px rgba(0,0,0,.6)"><div style="font:var(--placeFont);letter-spacing:.02em">${E(g.text)}</div>${g.note ? `<div style="margin-top:8px;font:500 27px/1.2 var(--body);opacity:.85">${E(g.note)}</div>` : ''}</div>`; },
+  caption(g) { const c = L.caption; return `<div class="a w" style="left:0;width:1920px;bottom:${64 + edge()}px;text-align:center"><span style="display:inline-block;${c}">${E(g.text)}</span></div>`; }
+};
+// letters are about `em` wide: shrink long words instead of running off the picture
+function fit(s, max, room, em) { return Math.round(Math.min(max, room / Math.max(1, String(s).length) / em)); }
+window.draw = async (g, t) => {
+  S.innerHTML = kinds[g.type](g, t); S.getBoundingClientRect(); await document.fonts.ready; let b = [1e9, 1e9, -1e9, -1e9];
+  for (const e of S.querySelectorAll('*')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue; const pad = e.hasAttribute('data-bg') ? 0 : 44; b = [Math.min(b[0], r.left - pad), Math.min(b[1], r.top - pad), Math.max(b[2], r.right + pad), Math.max(b[3], r.bottom + pad)]; }
+  return b[2] > b[0] ? b : null;
+};
+</script></body></html>

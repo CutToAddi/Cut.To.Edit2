@@ -252,6 +252,17 @@ section{position:relative}
 .sty-look{margin:0 0 .6rem;font-size:.95rem;line-height:1.4}
 .sty-for{margin:0;font-size:.88rem;color:var(--muted);line-height:1.4}
 .sty-for b{display:inline-block;margin-right:.35rem;padding:.08rem .45rem;border-radius:4px;background:var(--selbg);color:var(--selink);font-size:.74rem;letter-spacing:.01em}
+.game{max-width:1080px;margin:clamp(3rem,7vh,4.5rem) auto 0;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:clamp(1.6rem,4vw,3.4rem);align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(1.4rem,3.4vw,2.6rem)}
+.game-copy .idx{display:flex;align-items:center;gap:.6rem;font-size:.82rem;color:var(--muted)}
+.game-new{padding:.12rem .5rem;border-radius:999px;background:var(--red);color:#fff;font:700 .72rem/1.4 var(--sans)}
+.game-copy h3{font-size:clamp(1.8rem,1.2rem + 2vw,2.7rem);line-height:1;margin:.6rem 0 .8rem}
+.game-list{list-style:none;margin:1.2rem 0 0;padding:0;font-size:.92rem;line-height:1.4}
+.game-list li{padding:.55rem 0;border-top:1px dashed var(--line)}
+.game-say{margin:1.2rem 0 0;font-weight:700}
+.game-say span{display:inline-block;margin-right:.35rem;padding:.08rem .45rem;border-radius:4px;background:var(--selbg);color:var(--selink);font-size:.74rem}
+.game-phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.9rem,1.8vw,1.5rem);padding-top:8px}
+.game-phones .sty-phone{border-radius:clamp(16px,2vw,24px)}
+.game-cap{margin:1rem 0 0;text-align:center;font-size:.9rem;font-weight:700}
 .style-guide{max-width:760px;margin:clamp(3rem,7vh,4.5rem) auto 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(1.2rem,3vw,2rem)}
 .guide-q{margin:0 0 .8rem;font-weight:800;font-size:1.25rem;letter-spacing:-.02em}
 .guide-q em{font-family:var(--serif);font-weight:400;font-size:1.15em}
@@ -350,6 +361,10 @@ details p{padding:0 0 1.4rem;color:var(--muted);max-width:56ch}
   .ring{left:-14px;top:12px;width:136px;height:74px}
   .note-race{left:140px;top:36px}
   .style-grid{grid-template-columns:1fr 1fr;gap:1.6rem 1rem}
+  .game{grid-template-columns:minmax(0,1fr);padding:1.4rem 0 1.6rem}
+  .game-copy{padding:0 1.4rem}
+  .game-phones{display:flex;gap:1.1rem;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:1.4rem;padding:14px 1.4rem 22px}
+  .game-phones .sty{flex:0 0 min(56vw,230px);scroll-snap-align:start}
   .style-guide li{flex-direction:column;gap:.2rem}
   .note-arc{display:none}
   .why-grid{grid-template-columns:1fr}

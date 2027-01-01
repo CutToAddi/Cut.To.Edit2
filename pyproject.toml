@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cut-to-edit"
-version = "2.11.0"
+version = "2.12.0"
 description = "AI video-editing agent for Claude Code, Claude Desktop and Codex: word-timed captions, motion graphics, story cards, sound design and original music, rendered locally."
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
@@ -21,6 +21,10 @@ dependencies = [
   "yt-dlp[default,curl-cffi]>=2026.6",
 ]
 
+[project.urls]
+Homepage = "https://cuttoedit.pages.dev"
+Repository = "https://github.com/prashdev/Cut.To.Edit"
+
 [project.scripts]
 cuttoedit = "cuttoedit.server:main"
 cuttoedit-gaming = "cuttoedit.engine.gaming_auto:main"
@@ -29,7 +33,8 @@ cuttoedit-gaming = "cuttoedit.engine.gaming_auto:main"
 packages = ["cuttoedit", "cuttoedit.engine"]
 
 [tool.setuptools.package-data]
-cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json", "reaction_examples.json", "comedy.json", "journey.json",
+cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json", "reaction_examples.json", "comedy.json", "journey.json", "wide.json",
+    "templates/kids-pop/*.md", "templates/kids-pop/art/*", "templates/kids-pop/art_source/*", "templates/kids-pop/fonts/*", "templates/kids-pop/music/*", "templates/kids-pop/pictures/*",
     "templates/gaming-memes/*.py", "templates/gaming-memes/*.md",
     "templates/gaming-memes/music/*.json", "templates/gaming-memes/music/*.mp3",
     "templates/gaming-memes/sounds/*.wav", "templates/gaming-memes/sounds/extra/*.wav",

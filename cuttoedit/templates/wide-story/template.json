@@ -1,0 +1,135 @@
+{
+ "id": "wide-story",
+ "label": "Long Story",
+ "format": "16:9",
+ "tagline": "Long-form YouTube, 5 to 60 minutes. Cold open, chapters, numbers and quotes drawn on screen, captions file and YouTube chapters included.",
+ "best_for": [
+  "long YouTube videos",
+  "video essays",
+  "documentary style stories",
+  "case studies",
+  "podcasts"
+ ],
+ "avoid_for": [
+  "videos under one minute"
+ ],
+ "tags": [
+  "long form",
+  "youtube",
+  "essay",
+  "documentary",
+  "horizontal",
+  "16:9"
+ ],
+ "energy": 3,
+ "pace": {
+  "length_s": "300-3600",
+  "shot_s": "2-3 s in the cold open, 5-9 s in the story",
+  "caption_words": "subtitles as a file"
+ },
+ "palette": {
+  "night": "#101418",
+  "paper": "#F7F3EA",
+  "yellow": "#FFCF3F"
+ },
+ "fonts": {
+  "title": "DM Serif",
+  "body": "Inter Tight"
+ },
+ "signature_moves": [
+  {
+   "name": "Cold open",
+   "when": "always",
+   "how": "hook: the line that raises the biggest question, 5 to 15 s, taken from later"
+  },
+  {
+   "name": "Promise, then pay",
+   "when": "every chapter",
+   "how": "each section answers one question and ends by opening the next"
+  },
+  {
+   "name": "Prove it",
+   "when": "a claim or a number",
+   "how": "stat, quote or a cutaway of the real thing"
+  },
+  {
+   "name": "Breathe",
+   "when": "after a heavy point",
+   "how": "hold one shot longer, no graphic"
+  }
+ ],
+ "never": [
+  "a chapter without a question",
+  "an intro that explains the channel before the story starts",
+  "a graphic every few seconds for an hour"
+ ],
+ "wide": {
+  "rules": {
+   "open_per_min": [
+    12,
+    24
+   ],
+   "aim": "first minute 16 to 20 cuts a minute, later 7 to 11",
+   "longest_open_s": 6,
+   "longest_s": 11,
+   "still_s": 16,
+   "zooms": [
+    1.0,
+    1.14,
+    1.05,
+    1.2
+   ],
+   "drift": true,
+   "chapter": "card",
+   "card_s": 2.2,
+   "captions": "none",
+   "sounds": true
+  },
+  "style": {
+   "kind": "story",
+   "bars": 0,
+   "shade": 0.68,
+   "theme": {
+    "headWeight": "400",
+    "headTrack": "-.01em",
+    "text": "#fff",
+    "round": "8px",
+    "dot": "8px",
+    "head": "DM Serif",
+    "accentFont": "DM Serif",
+    "body": "Inter Tight",
+    "num": "Inter Tight",
+    "accent": "#FFCF3F",
+    "onAccent": "#101418",
+    "panel": "rgba(16,20,24,.94)",
+    "panelText": "#F7F3EA",
+    "rule": "rgba(247,243,234,.16)",
+    "card": "#101418",
+    "cardText": "#F7F3EA",
+    "wordFont": "DM Serif",
+    "wordWeight": "400",
+    "quote": "italic 400 82px/1.14 'DM Serif'",
+    "stepFont": "400 72px/1.1 'DM Serif'",
+    "placeFont": "400 54px/1.1 'DM Serif'"
+   },
+   "caption": "font:600 40px/1.25 'Inter Tight';text-shadow:0 2px 4px rgba(0,0,0,.6),0 2px 18px rgba(0,0,0,.7)"
+  }
+ },
+ "captions": {
+  "style": "written by cut_wide"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "stickers": [],
+ "look": {
+  "grade": "as filmed",
+  "transition": "hard cuts"
+ },
+ "sound": {
+  "music": "one song the user owns, low under the voice",
+  "rule": "up between chapters, down when somebody talks"
+ },
+ "defaults": {}
+}

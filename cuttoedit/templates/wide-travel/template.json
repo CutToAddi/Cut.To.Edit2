@@ -1,0 +1,129 @@
+{
+ "id": "wide-travel",
+ "label": "Travel Film",
+ "format": "16:9",
+ "tagline": "Horizontal. Wide cinema bars, one small spaced title, long quiet shots, then a fast run on the song.",
+ "best_for": [
+  "travel films",
+  "trips and holidays",
+  "cinematic b-roll",
+  "travel vlogs with talking"
+ ],
+ "avoid_for": [
+  "fast product ads",
+  "tutorials"
+ ],
+ "tags": [
+  "travel",
+  "cinematic",
+  "horizontal",
+  "16:9",
+  "youtube",
+  "vlog"
+ ],
+ "energy": 2,
+ "pace": {
+  "length_s": "60-600",
+  "shot_s": "1.5-5 s, flash .45 s in groups",
+  "caption_words": "place names only"
+ },
+ "palette": {
+  "black": "#000000",
+  "text": "#FFFFFF",
+  "warm": "#F2D9B1"
+ },
+ "fonts": {
+  "title": "EB Garamond",
+  "body": "Inter Tight"
+ },
+ "signature_moves": [
+  {
+   "name": "Quiet title",
+   "when": "after the first calm shots",
+   "how": "title, 1 to 3 words, and a short note such as the month"
+  },
+  {
+   "name": "Name the place once",
+   "when": "first shot of a new place",
+   "how": "place on that shot; never on every shot"
+  },
+  {
+   "name": "Black breath",
+   "when": "a new part of a longer film",
+   "how": "sections with titles: a black card, two seconds"
+  }
+ ],
+ "never": [
+  "a title longer than four words",
+  "a place name on every shot",
+  "whip transitions",
+  "slow motion on everything"
+ ],
+ "wide": {
+  "rules": {
+   "open_per_min": [
+    14,
+    24
+   ],
+   "aim": "first minute 19 to 21 cuts a minute, later about 10; median shot 1.5 to 5 s",
+   "longest_open_s": 6,
+   "longest_s": 9,
+   "still_s": 12,
+   "zooms": [
+    1.0,
+    1.1
+   ],
+   "drift": true,
+   "chapter": "card",
+   "card_s": 2.0,
+   "captions": "none",
+   "sounds": false
+  },
+  "style": {
+   "kind": "film",
+   "bars": 2.39,
+   "shade": 0.55,
+   "theme": {
+    "headWeight": "400",
+    "headTrack": ".01em",
+    "text": "#fff",
+    "round": "22px",
+    "dot": "50%",
+    "head": "Garamond",
+    "accentFont": "Garamond",
+    "body": "Inter Tight",
+    "num": "Inter Tight",
+    "accent": "#F2D9B1",
+    "onAccent": "#1A1510",
+    "panel": "rgba(12,12,12,.78)",
+    "panelText": "#fff",
+    "rule": "rgba(255,255,255,.16)",
+    "card": "#000",
+    "cardText": "#fff",
+    "wordFont": "Garamond",
+    "wordWeight": "400",
+    "quote": "italic 400 74px/1.16 Garamond",
+    "stepFont": "400 62px/1.1 Garamond",
+    "placeFont": "400 54px/1.1 Garamond"
+   },
+   "caption": "font:500 38px/1.2 'Inter Tight';text-shadow:0 2px 14px rgba(0,0,0,.8)"
+  }
+ },
+ "captions": {
+  "style": "written by cut_wide"
+ },
+ "big": {
+  "style": "omit"
+ },
+ "cards": [],
+ "stickers": [],
+ "look": {
+  "grade": "as filmed",
+  "transition": "hard cuts"
+ },
+ "sound": {
+  "music": "one song the user owns, low under the voice",
+  "rule": "up between chapters, down when somebody talks"
+ },
+ "defaults": {}
+}
