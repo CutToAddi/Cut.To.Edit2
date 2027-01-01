@@ -1923,6 +1923,7 @@ def _install_kind():
 
 
 UPDATE_CACHE = {}
+WINDOWS = os.name == "nt"
 RAW = "https://raw.githubusercontent.com/prashdev/Cut.To.Edit/main"
 DOWNLOAD_MCPB = "https://cuttoedit.pages.dev/download/CutToEdit.mcpb"
 
@@ -2026,13 +2027,17 @@ def update_cut_to_edit() -> str:
                  "new address into ChatGPT if it changed). Otherwise restart the AI app.")
     else:
         return "This is a developer copy - update it with 'git pull' in the Cut To Edit folder."
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-    if r.returncode != 0:
+    done = up.get("latest")
+    if kind == "uv_tool" and WINDOWS:                         # can't replace a folder that programs are running from
+        from cuttoedit import uvupdate
+        ok, done = uvupdate.update(uv, repo)
+        if not ok: return f"Update failed. {done}\nTell the user, in plain steps: {uvupdate.by_hand(uv, repo)}. Their styles and projects are kept."
+    elif (r := subprocess.run(cmd, capture_output=True, text=True, timeout=900)).returncode != 0:
         return ("Update failed: " + (r.stderr or r.stdout)[-400:] + "\nTell the user: close the Cut To Edit window / AI app, "
                 "then run the installer line again (how_to_use) - it installs the newest version.")
     try: (env.HOME / "update_check.json").unlink()
     except OSError: pass
-    return f"Updated to {up.get('latest')}. Tell the user: {after} Their styles and projects are kept."
+    return f"Updated to {done}. Tell the user: {after} Their styles and projects are kept."
 
 
 @mcp.tool()
