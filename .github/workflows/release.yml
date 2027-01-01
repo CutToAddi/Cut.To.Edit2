@@ -17,7 +17,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   release:
+    needs: tests  # Nothing is published when a test fails.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,43 @@
+name: Tests
+
+# Every scripts/*_tests.py file, one process each with its own empty home folder. Runs on pull requests,
+# and release.yml runs it before publishing. A new *_tests.py file is picked up by itself.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install Cut To Edit, ffmpeg and the browser
+        run: |
+          pip install --quiet .
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          playwright install --with-deps chromium
+
+      - name: Run the tests
+        run: |
+          one() {
+            home=$(mktemp -d)
+            if CUTTOEDIT_HOME="$home" python -m unittest "scripts.$1" > "$home.log" 2>&1; then
+              echo "ok    $1: $(grep '^Ran' "$home.log")"
+            else
+              echo "FAIL  $1"; cat "$home.log"; return 1
+            fi
+          }
+          export -f one
+          # The slowest files first. xargs fails when any file fails, after running them all.
+          { echo wide_tests; ls scripts/*_tests.py | xargs -n1 basename -s .py | grep -vx wide_tests; } | xargs -P 2 -I{} bash -c 'one {}'
