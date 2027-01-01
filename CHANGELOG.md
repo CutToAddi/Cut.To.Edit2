@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.12.1 (2027-01-01): Safe updates on Windows
+
+**On Windows with Claude Code, Codex, Antigravity or ChatGPT, update by hand this one time.** Older versions still have the old updater. Quit those
+apps completely, also from the system tray, open PowerShell and run:
+
+```
+uv tool install --python 3.12 --force --refresh git+https://github.com/prashdev/Cut.To.Edit
+```
+
+After that, "update Cut To Edit" works by itself. The Claude Desktop extension updates as usual.
+
+- Windows: "update Cut To Edit" no longer breaks the installation. It used to delete the program folder while Cut To Edit was running from it. Now it
+  replaces only its own files, and checks first that it can. If it can't, nothing is changed and you get the steps to do it by hand.
+- Windows: the install scripts stop with a clear message while Cut To Edit is open, before changing anything, and when the install fails.
+
 ## 2.12.0 (2027-01-01): Horizontal videos and long YouTube videos
 
 Say **Make a horizontal video from these** or **Edit this for YouTube**. From one minute to an hour.

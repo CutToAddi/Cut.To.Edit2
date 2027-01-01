@@ -14,7 +14,14 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "==> Pre-installing and downloading models (one time, ~500 MB)"
+# Windows can't replace programs that are running: a forced install would delete half of Cut To Edit and stop there.
+$Tool = Join-Path (uv tool dir) "cut-to-edit\"
+$Bin = Join-Path (uv tool dir --bin) "cuttoedit"
+if (Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and ($_.ExecutablePath.StartsWith($Tool, "OrdinalIgnoreCase") -or $_.ExecutablePath.StartsWith($Bin, "OrdinalIgnoreCase")) }) {
+  throw "Cut To Edit is open, so nothing was changed. Quit Claude, Codex, Antigravity and the Cut To Edit window completely (also from the system tray), then run this again."
+}
 uv tool install --python 3.12 --force $Repo | Out-Null
+if ($LASTEXITCODE) { throw "Could not install Cut To Edit" }
 # Apps start the installed program by its full path: fast, and works even when an app can't see uv on PATH.
 $Exe = Join-Path (uv tool dir --bin) "cuttoedit.exe"
 & $Exe setup

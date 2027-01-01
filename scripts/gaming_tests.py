@@ -40,7 +40,9 @@ class GamingMemes(unittest.TestCase):
             d = Path(tmp) / "sample"
             d.mkdir()
             (d / "meta.json").write_text("{}")
-            plan = json.loads(server.gaming_memes("plan", project_id="sample", moments=moments))
+            # Real paths here, also when this checkout is inside the home folder (it is on GitHub). Masking is tested below.
+            with patch.object(server, "_HOMES", []):
+                plan = json.loads(server.gaming_memes("plan", project_id="sample", moments=moments))
             home = env.GAMING.parents[2]
             with patch.dict(os.environ, HOME=str(home), USERPROFILE=str(home)), patch.object(server, "_HOMES", server._home_forms()):
                 masked = server._mask(plan)
