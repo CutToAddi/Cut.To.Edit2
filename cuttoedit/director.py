@@ -709,6 +709,7 @@ def queue(server, d, meta, plan, music, destination):
         try:
             encode(server, d, meta, plan, music, destination, job)
         except Exception as exc:
+            server.diagnostics.note("render: " + str(job.get("stage")), exc)
             job.update(stage="failed", error=str(exc))
 
     threading.Thread(target=work, daemon=True).start()

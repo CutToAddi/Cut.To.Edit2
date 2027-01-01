@@ -175,6 +175,13 @@ again). If a rare update needs brand-new parts, it tells you to reinstall from t
 
 Your saved styles and projects are kept.
 
+## Something not working?
+
+Say **"diagnose Cut To Edit"**. You get a short report with your version, system, setup and the last errors. File names, folders, links and quoted
+words are taken out, and nothing is sent: read it first, then paste it into the
+[bug form](https://github.com/prashdev/Cut.To.Edit/issues/new?template=bug.yml). If your AI app can't connect at all, run `cuttoedit diagnose` in a
+terminal.
+
 ## Styles
 
 | Style | Looks like | Best for |

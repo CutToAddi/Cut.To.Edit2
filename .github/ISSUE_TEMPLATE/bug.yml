@@ -1,0 +1,53 @@
+name: Report a problem
+description: Something in Cut To Edit failed, looks wrong or won't start.
+title: "Problem: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us! This page is **public**, so leave out passwords, private links and anything personal.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you ask for, and what did you get instead? English, Hindi or Marathi is fine.
+      placeholder: I asked for a storyboard of a 40 second clip. It stopped with an error.
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which AI app do you use?
+      options:
+        - Claude Desktop
+        - Claude Code
+        - ChatGPT
+        - Codex
+        - Google Antigravity
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Which computer?
+      options:
+        - Windows
+        - Mac
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Say "diagnose Cut To Edit" in your AI app, or run `cuttoedit diagnose` in a terminal. Read it, then paste it here. If neither works, write "can't start".
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots (optional)
+      description: Only add pictures you are happy for everyone to see.

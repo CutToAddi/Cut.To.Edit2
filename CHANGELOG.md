@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Say "diagnose Cut To Edit" (or run `cuttoedit diagnose`) for a short problem report: version, system, setup and the last errors. File names, folders,
+  links and quoted words are removed, and nothing is sent. 97 MCP tools.
+- A bug report form on GitHub.
+- The tests now run on Windows, macOS and Linux before every release.
+
 ## 2.12.1 (2027-01-01): Safe updates on Windows
 
 **On Windows with Claude Code, Codex, Antigravity or ChatGPT, update by hand this one time.** Older versions still have the old updater. Quit those
