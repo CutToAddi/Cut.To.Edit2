@@ -1,4 +1,5 @@
 """Kids Pop inside the horizontal engine: slates and stickers on the clock of the finished cut, drawn frame by frame while the video is written."""
+import contextlib
 import json
 import os
 import tempfile
@@ -98,10 +99,13 @@ async function warm(){await document.fonts.load("60px KidsPop");await document.f
 
 class Painter:
     """One browser, for one thread. put(picture, second) draws whatever belongs there."""
-    def __init__(self, slates, size): self.slates, self.size, self.pw, self.now = slates, size, None, None
+    def __init__(self, slates, size): self.slates, self.size, self.pw, self.browser, self.file, self.now = slates, size, None, None, None, None
     def __enter__(self): return self
     def __exit__(self, *a):
-        if self.pw: self.browser.close(); self.pw.stop(); os.unlink(self.file)
+        # The browser may never have started. Tidying up must not hide the real error, or leave Playwright running.
+        for done in (self.browser and self.browser.close, self.pw and self.pw.stop, self.file and (lambda: os.unlink(self.file))):
+            if done:
+                with contextlib.suppress(Exception): done()
 
     def solid(self, t):
         """True when a slate hides the footage completely, so that nothing has to shine through."""

@@ -132,6 +132,15 @@ class Whole(unittest.TestCase):
         for names in kids.characters().values():
             for n in names: self.assertIn(n, kc.ART); self.assertTrue((kids.HOME / "art" / f"{n}.svg").is_file())
 
+    def test_a_missing_browser_says_so(self):
+        from unittest import mock
+        from playwright.sync_api import sync_playwright
+        from cuttoedit.engine import kids
+        slates = [dict(t0=0, t1=4, card=True, solid=True, html="")]
+        with mock.patch.object(env, "chrome", return_value="/no/such/browser"), self.assertRaisesRegex(Exception, "/no/such/browser"):
+            with kids.Painter(slates, (320, 180)) as p: p.put(np.zeros((180, 320, 3), np.uint8), 1)
+        with sync_playwright(): pass  # Nothing is left running, so the next drawing can still start.
+
     def test_other_tools_point_here(self):
         for t in ("wide-travel", "wide-talk", "wide-makeup", "wide-story", "kids-pop"): self.assertIn(t, we.styles(server)); self.assertTrue((env.PKG / "templates" / t / "preview.jpg").is_file())
 
