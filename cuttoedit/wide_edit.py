@@ -294,7 +294,7 @@ def job(server, jid, J, paths, d, out):
         if cut["captions"]: p = out.with_suffix(".srt"); p.write_text(wd.srt(cut["captions"]), encoding="utf-8"); extra.append(str(p))
         if text := wd.chapter_text(cut["chapters"], cut["length"]): p = out.with_name(out.stem + "_chapters.txt"); p.write_text(text, encoding="utf-8"); extra.append(str(p))
         B.update(stage="done", output=str(out), also=extra, duration=round(cut["length"], 2), seconds=round(time.time() - B["started"]), frames=dict(expected=want, rendered=got), next="Tell the user where the video is. The .srt is for YouTube subtitles; paste the chapters into the description.")
-    except Exception as e: B.update(stage="failed", error=str(e)[-3000:]); shutil.rmtree(d / "parts", ignore_errors=True)
+    except Exception as e: server.diagnostics.note("render: " + str(B.get("stage")), e); B.update(stage="failed", error=str(e)[-3000:]); shutil.rmtree(d / "parts", ignore_errors=True)
 
 
 def render(server, pid, approved, output_path):

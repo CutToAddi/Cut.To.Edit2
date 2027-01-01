@@ -163,6 +163,9 @@ and still SHOW the storyboard (Step 3) - it is never skipped.
   Anything they want different → save just that. They can always say "show me the styles" for the full menu.
 - Either way the STORYBOARD (Step 3) is compulsory every time clips come in, and render refuses without it.
 
+**Something fails twice, or the user reports a problem → `diagnose`.** Say in plain words what looks wrong and try the fix first. Show the report
+before they share it; never post it yourself.
+
 **Step 0 - setup (first time only).** `setup_cuttoedit`; poll ~30 s. "One-time setup, about 5–30 minutes."
 
 **Step 1 - style menu FIRST (before or while they share clips).** `show_styles` → show the picture, then:

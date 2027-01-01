@@ -11,8 +11,15 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false  # Show what fails on every system, not only the first.
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -22,11 +29,17 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install Cut To Edit, ffmpeg and the browser
+      # No ffmpeg on Windows and macOS: most people there use the built-in one, so that is what is tested.
+      - name: Install Cut To Edit and the browser
         run: |
           pip install --quiet .
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
           playwright install --with-deps chromium
+
+      - name: Start the server and call its tools
+        run: |
+          python -m scripts.style_mcp_test cuttoedit
+          CUTTOEDIT_HOME="$(mktemp -d)" cuttoedit diagnose
 
       - name: Run the tests
         run: |

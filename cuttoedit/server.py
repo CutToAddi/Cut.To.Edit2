@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2, numpy as np
 from mcp.server.mcpserver import MCPServer, Image
 from mcp.server.mcpserver.exceptions import ToolError
-from cuttoedit import env
+from cuttoedit import diagnostics, env
 from cuttoedit.engine import effects, regional, layers
 
 REFERENCE_BRIEF = "Treat 'make mine like this', 'replicate as is', 'same edit' or footage plus a reference as a complete editing request. Use supplied files. Ask only for missing footage, a missing reference or unclear file roles. Skip style, music, script and technical questions. For local files call auto_edit(video_path, reference_path). For a link use clone_reel then remake_reel with the supplied clips. Inspect the storyboard against the reference for shot intent, timing, crop, headroom, captions and motion. Fix weak moments and unintended face cuts before presenting it. Keep intentional detail shots. Disclose unresolved differences and wait for storyboard approval. Respect explicit guided or analysis-only requests."
@@ -116,8 +116,10 @@ def _tool(*a, **k):
             try:
                 return _mask(_with_notice(fn(*x, **y), fn.__name__))
             except ToolError as e:
+                diagnostics.note(fn.__name__, e)
                 raise ToolError(_mask(str(e))) from e
             except Exception as e:
+                diagnostics.note(fn.__name__, e)
                 raise ToolError(_mask(str(e) or e.__class__.__name__)) from e
         return deco(wrapped)
     return reg
@@ -135,7 +137,7 @@ def _bounded(label, fn, *a, **k):
     tid = uuid.uuid4().hex[:6]; box = {"label": label, "done": False}
     def run():
         try: box["result"] = fn(*a, **k)
-        except Exception as e: box["error"] = str(e)[-3000:]
+        except Exception as e: diagnostics.note(label, e); box["error"] = str(e)[-3000:]
         box["done"] = True
     TASKS[tid] = box; threading.Thread(target=run, daemon=True).start()
     return _collect(tid, WAIT)
@@ -149,7 +151,9 @@ def _collect(tid, wait):
     if not box["done"]:
         return json.dumps({"pending": True, "task_id": tid, "working_on": box["label"],
                            "next": f"call check_task(task_id='{tid}') to get the result"})
-    if "error" in box: raise RuntimeError(box["error"])
+    if "error" in box:
+        err = RuntimeError(box["error"]); err.noted = True      # already noted where it happened
+        raise err
     return box["result"]
 
 
@@ -333,7 +337,7 @@ def setup_cuttoedit(other_languages: bool = False) -> str:
             try:
                 env.setup(log=SETUP["log"].append)
                 if other_languages: env.setup_languages(log=SETUP["log"].append)
-            except Exception as e: SETUP["error"] = str(e)[-2000:]
+            except Exception as e: diagnostics.note("setup", e); SETUP["error"] = str(e)[-2000:]
             SETUP["running"] = False
         threading.Thread(target=go, daemon=True).start(); time.sleep(3)
     return json.dumps({"ready": ready, "in_progress": SETUP["running"], "error": SETUP["error"],
@@ -1892,6 +1896,7 @@ USE IT - just say: "Edit my video with Cut To Edit"
 Updating: when a new version is out, Cut To Edit tells you in the chat. Say "update Cut To Edit" and it installs
 itself - in Claude Desktop, ChatGPT, Codex, Antigravity and Claude Code - then restart the app (Claude Desktop: quit it fully and
 reopen). Only a rare update that needs brand-new parts asks you to download the file again. Styles and projects are kept.
+Something wrong? Say "diagnose Cut To Edit": you get a short report without file names or folders, and the link to report it.
 Coming back? Say "same as last time" to reuse your last style, font, colours and extras - you still get a storyboard.
   2. Your clips + script - put the clip(s) in Downloads and say the names (several takes? list them in order)
   3. Storyboard - a numbered preview of every key moment in about a minute; ask for changes here
@@ -2038,6 +2043,15 @@ def update_cut_to_edit() -> str:
     try: (env.HOME / "update_check.json").unlink()
     except OSError: pass
     return f"Updated to {done}. Tell the user: {after} Their styles and projects are kept."
+
+
+@mcp.tool()
+def diagnose() -> str:
+    """When something in Cut To Edit fails or the user wants to report a problem: a short report with the version, system, setup and last errors.
+    File names, folders, links and quoted words are removed. Nothing is sent; the user decides whether to share it."""
+    return ("Explain in plain words what looks wrong and what to try first (anything MISSING: setup_cuttoedit; an old version: update_cut_to_edit). If it still "
+            "fails, show the user the report below in a code block so they can read and copy it, and give them the bug form: " + diagnostics.FORM +
+            " . It is public. Never post it for them.\n\n" + diagnostics.report(_install_kind(), JOBS))
 
 
 @mcp.tool()
@@ -2485,6 +2499,7 @@ def _render_job(jid, d, p, holds, music, output, gate=None):
         except Exception:
             pass
     except Exception as e:
+        diagnostics.note("render: " + str(J.get("stage")), e)
         J.update(stage="failed", error=str(e)[-3000:])
 
 
@@ -2639,7 +2654,8 @@ def main():
     cuttoedit http       -> plain local HTTP server on 127.0.0.1 (bring your own tunnel)
     cuttoedit setup-antigravity -> register a local MCP server or generate a plugin
     cuttoedit setup-codex -> register with Codex (desktop app / CLI / IDE) to run from this computer
-    cuttoedit setup      -> download the models (one time)"""
+    cuttoedit setup      -> download the models (one time)
+    cuttoedit diagnose   -> a report for a bug: version, system, setup, last errors (nothing is sent)"""
     args = sys.argv[1:]
     if not args or args[0] in ("chatgpt", "http", "--http"):        # quietly look for a newer version in the background
         threading.Thread(target=_check_update, daemon=True).start()
@@ -2649,6 +2665,8 @@ def main():
         return chatgpt.main(rest)
     if args and args[0] in ("setup", "setup-models"):
         print(env.setup()); return
+    if args and args[0] == "diagnose":
+        print(diagnostics.report(_install_kind()) + "\n\nReport a problem: " + diagnostics.FORM); return
     if args and args[0] in ("setup-antigravity", "antigravity"):
         from cuttoedit import antigravitycfg
         return antigravitycfg.main(args[1:])

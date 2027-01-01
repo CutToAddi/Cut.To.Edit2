@@ -69,6 +69,10 @@
       "description": "One-time setup: downloads the speech, cut-out and renderer models (~700 MB)."
     },
     {
+      "name": "diagnose",
+      "description": "A short problem report: version, system, setup and last errors, without file names or folders. Nothing is sent."
+    },
+    {
       "name": "how_to_use",
       "description": "How to install, connect and use Cut To Edit, in plain words."
     },
