@@ -75,6 +75,7 @@ than about 3 minutes. If it could be either, ask once: "Horizontal for YouTube, 
 | `wide-travel` | trips, places, films without talking | wide cinema bars, one small title, long quiet shots, then a run on the song |
 | `wide-talk` | talking head, tips, podcast solo | small zooms on the jumps, big words beside the face, cards between points |
 | `wide-makeup` | makeup, skincare, get ready with me | script title, numbered steps, product names with shade, soft captions |
+| `kids-pop` | kids channels, parenting, hospital explainers | full-screen cartoon slates, 208 characters, bouncy letters, back to the speaker |
 | `wide-story` | YouTube essays, tutorials, vlogs, 5 to 60 minutes | cold open, chapters, numbers and quotes, calm after the first minute |
 
 1. `find_story(clips, extra, language)`. Read EVERY line, also the next pages (`more`). `extra` = b-roll and photos.
@@ -88,6 +89,8 @@ than about 3 minutes. If it could be either, ask once: "Horizontal for YouTube, 
 7. `review_wide`. Look at every picture, answer every question, fix, look again. A change sends only what changes: `cut_wide(project_id, change_visuals=...)`.
 8. Show the user the pictures, the chapters and the length. After their yes: `render_wide(project_id, approved=true)`, then `render_status`. They get the
    video, a `.srt` for YouTube subtitles and the chapters for the description.
+Kids and parenting: `kids_pop_guide` first. Read the guide, search the characters, then `cut_wide(template="kids-pop", slates=[...], title or logo)`.
+Every noun, number, step or choice gets a slate when it is said. Never add a fact or medical advice the speaker did not say.
 A film without talking: `find_shots(clips, song)`, think as in 'Trips and recaps', then `cut_wide(template="wide-travel", shots=..., title=...)`.
 
 ## Reaction editing (gaming, couples, friends, fails, funny vlogs)

@@ -36,6 +36,9 @@ Parakeet-TDT 0.6B v2 is © NVIDIA Corporation, licensed under CC-BY-4.0 (https:/
 License 1.1. The copyright lines and full licence text are in
 [`cuttoedit/engine/templates/fonts/OFL.txt`](cuttoedit/engine/templates/fonts/OFL.txt).
 
+Kids Pop also bundles Fredoka Bold (© 2016 The Fredoka Project Authors) and Baloo 2 Devanagari Bold (© 2019 The Baloo 2 Project Authors), both under
+the SIL Open Font License 1.1. The licence texts are in `cuttoedit/templates/kids-pop/fonts/`.
+
 ## Original content
 
 The music, sound effects, templates, graphics engine, icons and website are original work by Cutting

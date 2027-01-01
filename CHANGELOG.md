@@ -10,7 +10,9 @@ Say **Make a horizontal video from these** or **Edit this for YouTube**. From on
   the jumps, b-roll plays over the voice, and vertical clips are shown whole.
 - `review_wide` shows the finished pictures and asks an editor's questions. Rendering waits for it.
 - `render_wide` writes the video, a `.srt` subtitles file and YouTube chapters. Only pictures with a graphic are written twice, so long videos stay possible.
-- Pacing was measured on six horizontal YouTube videos. Nothing from them is included. 95 MCP tools.
+- Kids Pop, a fifth horizontal style for kids and parenting videos: 208 moving cartoon characters, nine kinds of full-screen slates that open on the
+  spoken word, stickers for the talking shot, and its own music. Titles can be Hindi or Marathi. `kids_pop_guide` explains it to the AI.
+- Pacing was measured on six horizontal YouTube videos. Nothing from them is included. 96 MCP tools.
 
 ## 2.11.0 (2026-12-29): One brain, and it can travel
 

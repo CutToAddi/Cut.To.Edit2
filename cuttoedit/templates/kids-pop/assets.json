@@ -1,0 +1,1877 @@
+{
+"about": "Every Kids Pop character. Search name, category and search words. Each file is a 6x4 grid of 24 frames that loops in 2 seconds.",
+"characters": [
+{
+"name": "baby",
+"file": "art/baby.svg",
+"category": "Baby: faces and moods",
+"search": "baby newborn infant happy well",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_awake",
+"file": "art/baby_awake.svg",
+"category": "Baby: faces and moods",
+"search": "baby awake night waking not sleeping",
+"width": 470,
+"height": 505,
+"pale": false
+},
+{
+"name": "baby_asleep",
+"file": "art/baby_asleep.svg",
+"category": "Baby: faces and moods",
+"search": "baby asleep sleep nap quiet rest",
+"width": 420,
+"height": 480,
+"pale": false
+},
+{
+"name": "baby_blank",
+"file": "art/baby_blank.svg",
+"category": "Baby: faces and moods",
+"search": "baby blank used by the track slate, eyes are added",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_looking",
+"file": "art/baby_looking.svg",
+"category": "Baby: faces and moods",
+"search": "baby looking",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_crying",
+"file": "art/baby_crying.svg",
+"category": "Baby: faces and moods",
+"search": "baby crying pain irritable upset harsh deep",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_grimace",
+"file": "art/baby_grimace.svg",
+"category": "Baby: faces and moods",
+"search": "baby grimace cranky tight strain gas",
+"width": 400,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_tired",
+"file": "art/baby_tired.svg",
+"category": "Baby: faces and moods",
+"search": "baby tired dull drowsy lethargic less active",
+"width": 400,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_pacifier",
+"file": "art/baby_pacifier.svg",
+"category": "Baby: faces and moods",
+"search": "baby pacifier",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_mouthing",
+"file": "art/baby_mouthing.svg",
+"category": "Baby: faces and moods",
+"search": "baby mouthing",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_blocked_nose",
+"file": "art/baby_blocked_nose.svg",
+"category": "Baby: unwell",
+"search": "baby blocked nose",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_coughing",
+"file": "art/baby_coughing.svg",
+"category": "Baby: unwell",
+"search": "baby coughing",
+"width": 430,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_sneezing",
+"file": "art/baby_sneezing.svg",
+"category": "Baby: unwell",
+"search": "baby sneezing",
+"width": 410,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_runny_nose",
+"file": "art/baby_runny_nose.svg",
+"category": "Baby: unwell",
+"search": "baby runny nose",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_fever",
+"file": "art/baby_fever.svg",
+"category": "Baby: unwell",
+"search": "baby fever",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_hot",
+"file": "art/baby_hot.svg",
+"category": "Baby: unwell",
+"search": "baby hot overheating sweaty fever hyperthermia",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_cold",
+"file": "art/baby_cold.svg",
+"category": "Baby: unwell",
+"search": "baby cold hypothermia low temperature shivering",
+"width": 470,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_not_feeding",
+"file": "art/baby_not_feeding.svg",
+"category": "Baby: unwell",
+"search": "baby not feeding poor refuse milk",
+"width": 475,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_blue_tongue",
+"file": "art/baby_blue_tongue.svg",
+"category": "Baby: unwell",
+"search": "baby blue tongue cyanosis lips",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "baby_yellow_eyes",
+"file": "art/baby_yellow_eyes.svg",
+"category": "Baby: unwell",
+"search": "baby yellow eyes jaundice",
+"width": 390,
+"height": 445,
+"pale": false
+},
+{
+"name": "blue_hands_feet",
+"file": "art/blue_hands_feet.svg",
+"category": "Baby: unwell",
+"search": "blue hands feet",
+"width": 410,
+"height": 240,
+"pale": false
+},
+{
+"name": "chest_indrawing",
+"file": "art/chest_indrawing.svg",
+"category": "Baby: unwell",
+"search": "chest indrawing hard breathing wall retraction",
+"width": 510,
+"height": 450,
+"pale": false
+},
+{
+"name": "red_eye",
+"file": "art/red_eye.svg",
+"category": "Baby: unwell",
+"search": "red eye",
+"width": 460,
+"height": 320,
+"pale": false
+},
+{
+"name": "baby_on_back",
+"file": "art/baby_on_back.svg",
+"category": "Baby: position and movement",
+"search": "baby on back",
+"width": 590,
+"height": 300,
+"pale": true
+},
+{
+"name": "baby_tummy",
+"file": "art/baby_tummy.svg",
+"category": "Baby: position and movement",
+"search": "baby tummy",
+"width": 590,
+"height": 300,
+"pale": true
+},
+{
+"name": "baby_side",
+"file": "art/baby_side.svg",
+"category": "Baby: position and movement",
+"search": "baby side",
+"width": 590,
+"height": 300,
+"pale": true
+},
+{
+"name": "baby_swaddled",
+"file": "art/baby_swaddled.svg",
+"category": "Baby: position and movement",
+"search": "baby swaddled",
+"width": 590,
+"height": 300,
+"pale": true
+},
+{
+"name": "baby_wriggling",
+"file": "art/baby_wriggling.svg",
+"category": "Baby: position and movement",
+"search": "baby wriggling",
+"width": 590,
+"height": 300,
+"pale": false
+},
+{
+"name": "head_sideways",
+"file": "art/head_sideways.svg",
+"category": "Baby: position and movement",
+"search": "head sideways airway nose and mouth free",
+"width": 440,
+"height": 430,
+"pale": false
+},
+{
+"name": "kmc_position",
+"file": "art/kmc_position.svg",
+"category": "Baby: position and movement",
+"search": "kmc position",
+"width": 320,
+"height": 400,
+"pale": false
+},
+{
+"name": "leg_move",
+"file": "art/leg_move.svg",
+"category": "Baby: position and movement",
+"search": "leg move",
+"width": 460,
+"height": 470,
+"pale": false
+},
+{
+"name": "arm_move",
+"file": "art/arm_move.svg",
+"category": "Baby: position and movement",
+"search": "arm move",
+"width": 470,
+"height": 455,
+"pale": false
+},
+{
+"name": "legs_straight",
+"file": "art/legs_straight.svg",
+"category": "Baby: position and movement",
+"search": "legs straight",
+"width": 350,
+"height": 505,
+"pale": false
+},
+{
+"name": "legs_bent",
+"file": "art/legs_bent.svg",
+"category": "Baby: position and movement",
+"search": "legs bent",
+"width": 380,
+"height": 505,
+"pale": false
+},
+{
+"name": "baby_thumb",
+"file": "art/baby_thumb.svg",
+"category": "Baby: position and movement",
+"search": "baby thumb",
+"width": 330,
+"height": 290,
+"pale": false
+},
+{
+"name": "baby_foot",
+"file": "art/baby_foot.svg",
+"category": "Baby: position and movement",
+"search": "baby foot",
+"width": 290,
+"height": 350,
+"pale": false
+},
+{
+"name": "premature_baby",
+"file": "art/premature_baby.svg",
+"category": "Baby: position and movement",
+"search": "premature baby preterm NICU small early",
+"width": 460,
+"height": 325,
+"pale": false
+},
+{
+"name": "kid",
+"file": "art/kid.svg",
+"category": "Baby: position and movement",
+"search": "kid",
+"width": 260,
+"height": 358,
+"pale": false
+},
+{
+"name": "kmc",
+"file": "art/kmc.svg",
+"category": "Kangaroo care",
+"search": "kmc kangaroo mother care skin to",
+"width": 430,
+"height": 545,
+"pale": false
+},
+{
+"name": "kmc_covered",
+"file": "art/kmc_covered.svg",
+"category": "Kangaroo care",
+"search": "kmc covered kangaroo mother care warm cloth on the way",
+"width": 430,
+"height": 545,
+"pale": false
+},
+{
+"name": "armchair",
+"file": "art/armchair.svg",
+"category": "Kangaroo care",
+"search": "armchair comfortable chair",
+"width": 370,
+"height": 370,
+"pale": false
+},
+{
+"name": "gown",
+"file": "art/gown.svg",
+"category": "Kangaroo care",
+"search": "gown",
+"width": 380,
+"height": 385,
+"pale": false
+},
+{
+"name": "swaddle_1",
+"file": "art/swaddle_1.svg",
+"category": "Swaddling",
+"search": "swaddle 1",
+"width": 480,
+"height": 505,
+"pale": false
+},
+{
+"name": "swaddle_2",
+"file": "art/swaddle_2.svg",
+"category": "Swaddling",
+"search": "swaddle 2",
+"width": 480,
+"height": 505,
+"pale": false
+},
+{
+"name": "swaddle_3",
+"file": "art/swaddle_3.svg",
+"category": "Swaddling",
+"search": "swaddle 3",
+"width": 480,
+"height": 505,
+"pale": false
+},
+{
+"name": "swaddle_4",
+"file": "art/swaddle_4.svg",
+"category": "Swaddling",
+"search": "swaddle 4",
+"width": 350,
+"height": 500,
+"pale": false
+},
+{
+"name": "swaddle_fingers",
+"file": "art/swaddle_fingers.svg",
+"category": "Swaddling",
+"search": "swaddle fingers",
+"width": 430,
+"height": 500,
+"pale": false
+},
+{
+"name": "baby_massage",
+"file": "art/baby_massage.svg",
+"category": "Massage",
+"search": "baby massage",
+"width": 590,
+"height": 300,
+"pale": true
+},
+{
+"name": "massage_leg",
+"file": "art/massage_leg.svg",
+"category": "Massage",
+"search": "massage leg",
+"width": 450,
+"height": 455,
+"pale": false
+},
+{
+"name": "massage_arm",
+"file": "art/massage_arm.svg",
+"category": "Massage",
+"search": "massage arm",
+"width": 460,
+"height": 455,
+"pale": false
+},
+{
+"name": "massage_tummy",
+"file": "art/massage_tummy.svg",
+"category": "Massage",
+"search": "massage tummy",
+"width": 450,
+"height": 455,
+"pale": false
+},
+{
+"name": "massage_ily",
+"file": "art/massage_ily.svg",
+"category": "Massage",
+"search": "massage ily I love you gas",
+"width": 450,
+"height": 455,
+"pale": false
+},
+{
+"name": "massage_chest",
+"file": "art/massage_chest.svg",
+"category": "Massage",
+"search": "massage chest",
+"width": 450,
+"height": 455,
+"pale": false
+},
+{
+"name": "massage_back",
+"file": "art/massage_back.svg",
+"category": "Massage",
+"search": "massage back",
+"width": 350,
+"height": 400,
+"pale": false
+},
+{
+"name": "back_knead",
+"file": "art/back_knead.svg",
+"category": "Massage",
+"search": "back knead",
+"width": 350,
+"height": 400,
+"pale": false
+},
+{
+"name": "back_comb",
+"file": "art/back_comb.svg",
+"category": "Massage",
+"search": "back comb",
+"width": 350,
+"height": 400,
+"pale": false
+},
+{
+"name": "foot_fan",
+"file": "art/foot_fan.svg",
+"category": "Massage",
+"search": "foot fan",
+"width": 290,
+"height": 360,
+"pale": false
+},
+{
+"name": "toes_roll",
+"file": "art/toes_roll.svg",
+"category": "Massage",
+"search": "toes roll",
+"width": 290,
+"height": 375,
+"pale": false
+},
+{
+"name": "stroke_i",
+"file": "art/stroke_i.svg",
+"category": "Massage",
+"search": "stroke i I love you massage",
+"width": 330,
+"height": 295,
+"pale": false
+},
+{
+"name": "stroke_l",
+"file": "art/stroke_l.svg",
+"category": "Massage",
+"search": "stroke l I love you massage upside-down L",
+"width": 330,
+"height": 295,
+"pale": false
+},
+{
+"name": "stroke_u",
+"file": "art/stroke_u.svg",
+"category": "Massage",
+"search": "stroke u I love you massage upside-down U",
+"width": 330,
+"height": 295,
+"pale": false
+},
+{
+"name": "coconut_oil",
+"file": "art/coconut_oil.svg",
+"category": "Massage",
+"search": "coconut oil",
+"width": 430,
+"height": 380,
+"pale": false
+},
+{
+"name": "check_tummy",
+"file": "art/check_tummy.svg",
+"category": "Checking the baby",
+"search": "check tummy touch feel temperature abdomen",
+"width": 520,
+"height": 450,
+"pale": false
+},
+{
+"name": "check_neck",
+"file": "art/check_neck.svg",
+"category": "Checking the baby",
+"search": "check neck touch back of",
+"width": 490,
+"height": 425,
+"pale": false
+},
+{
+"name": "thermometer",
+"file": "art/thermometer.svg",
+"category": "Checking the baby",
+"search": "thermometer temperature fever degrees",
+"width": 170,
+"height": 370,
+"pale": false
+},
+{
+"name": "digital_thermometer",
+"file": "art/digital_thermometer.svg",
+"category": "Checking the baby",
+"search": "digital thermometer",
+"width": 270,
+"height": 400,
+"pale": false
+},
+{
+"name": "thermometer_armpit",
+"file": "art/thermometer_armpit.svg",
+"category": "Checking the baby",
+"search": "thermometer armpit",
+"width": 460,
+"height": 455,
+"pale": false
+},
+{
+"name": "temp_watch",
+"file": "art/temp_watch.svg",
+"category": "Checking the baby",
+"search": "temp watch",
+"width": 340,
+"height": 365,
+"pale": false
+},
+{
+"name": "weighing_scale",
+"file": "art/weighing_scale.svg",
+"category": "Checking the baby",
+"search": "weighing scale weight kg grams low birth",
+"width": 400,
+"height": 300,
+"pale": false
+},
+{
+"name": "monitor_low",
+"file": "art/monitor_low.svg",
+"category": "Checking the baby",
+"search": "monitor low oxygen saturation spo2",
+"width": 370,
+"height": 310,
+"pale": true
+},
+{
+"name": "red_flag",
+"file": "art/red_flag.svg",
+"category": "Checking the baby",
+"search": "red flag danger sign warning",
+"width": 295,
+"height": 390,
+"pale": false
+},
+{
+"name": "doctor",
+"file": "art/doctor.svg",
+"category": "People",
+"search": "doctor",
+"width": 280,
+"height": 445,
+"pale": true
+},
+{
+"name": "doctor_2",
+"file": "art/doctor_2.svg",
+"category": "People",
+"search": "doctor 2",
+"width": 280,
+"height": 395,
+"pale": true
+},
+{
+"name": "eye_doctor",
+"file": "art/eye_doctor.svg",
+"category": "People",
+"search": "eye doctor",
+"width": 340,
+"height": 430,
+"pale": true
+},
+{
+"name": "mom",
+"file": "art/mom.svg",
+"category": "People",
+"search": "mom",
+"width": 300,
+"height": 425,
+"pale": false
+},
+{
+"name": "mom_baby",
+"file": "art/mom_baby.svg",
+"category": "People",
+"search": "mom baby breastfeed hold feed mother",
+"width": 380,
+"height": 460,
+"pale": false
+},
+{
+"name": "mom_mask_baby",
+"file": "art/mom_mask_baby.svg",
+"category": "People",
+"search": "mom mask baby",
+"width": 330,
+"height": 460,
+"pale": false
+},
+{
+"name": "mom_talking",
+"file": "art/mom_talking.svg",
+"category": "People",
+"search": "mom talking",
+"width": 490,
+"height": 460,
+"pale": false
+},
+{
+"name": "mom_unwell",
+"file": "art/mom_unwell.svg",
+"category": "People",
+"search": "mom unwell",
+"width": 330,
+"height": 460,
+"pale": false
+},
+{
+"name": "person_unwell",
+"file": "art/person_unwell.svg",
+"category": "People",
+"search": "person unwell sick visitor cough cold",
+"width": 360,
+"height": 365,
+"pale": false
+},
+{
+"name": "family",
+"file": "art/family.svg",
+"category": "People",
+"search": "family visitors crowd relatives",
+"width": 490,
+"height": 372,
+"pale": false
+},
+{
+"name": "parents",
+"file": "art/parents.svg",
+"category": "People",
+"search": "parents mother and father interact",
+"width": 470,
+"height": 405,
+"pale": false
+},
+{
+"name": "bottle",
+"file": "art/bottle.svg",
+"category": "Feeding and milk",
+"search": "bottle",
+"width": 310,
+"height": 365,
+"pale": true
+},
+{
+"name": "bottle_empty",
+"file": "art/bottle_empty.svg",
+"category": "Feeding and milk",
+"search": "bottle empty",
+"width": 190,
+"height": 360,
+"pale": true
+},
+{
+"name": "bottle_walk",
+"file": "art/bottle_walk.svg",
+"category": "Feeding and milk",
+"search": "bottle walk",
+"width": 310,
+"height": 425,
+"pale": false
+},
+{
+"name": "paladai",
+"file": "art/paladai.svg",
+"category": "Feeding and milk",
+"search": "paladai feeding cup",
+"width": 325,
+"height": 160,
+"pale": false
+},
+{
+"name": "pump_electric",
+"file": "art/pump_electric.svg",
+"category": "Feeding and milk",
+"search": "pump electric",
+"width": 790,
+"height": 490,
+"pale": false
+},
+{
+"name": "pump_manual",
+"file": "art/pump_manual.svg",
+"category": "Feeding and milk",
+"search": "pump manual",
+"width": 410,
+"height": 470,
+"pale": false
+},
+{
+"name": "milk_bank",
+"file": "art/milk_bank.svg",
+"category": "Feeding and milk",
+"search": "milk bank donor",
+"width": 510,
+"height": 445,
+"pale": false
+},
+{
+"name": "milk_bag",
+"file": "art/milk_bag.svg",
+"category": "Feeding and milk",
+"search": "milk bag",
+"width": 270,
+"height": 325,
+"pale": false
+},
+{
+"name": "milk_drop",
+"file": "art/milk_drop.svg",
+"category": "Feeding and milk",
+"search": "milk drop",
+"width": 144,
+"height": 205,
+"pale": true
+},
+{
+"name": "frozen_milk",
+"file": "art/frozen_milk.svg",
+"category": "Feeding and milk",
+"search": "frozen milk",
+"width": 270,
+"height": 325,
+"pale": false
+},
+{
+"name": "hot_water_bath",
+"file": "art/hot_water_bath.svg",
+"category": "Feeding and milk",
+"search": "hot water bath thaw warm milk",
+"width": 450,
+"height": 375,
+"pale": false
+},
+{
+"name": "steel",
+"file": "art/steel.svg",
+"category": "Feeding and milk",
+"search": "steel bowl vessel",
+"width": 230,
+"height": 303,
+"pale": true
+},
+{
+"name": "steel_box",
+"file": "art/steel_box.svg",
+"category": "Feeding and milk",
+"search": "steel box",
+"width": 290,
+"height": 295,
+"pale": false
+},
+{
+"name": "steriliser",
+"file": "art/steriliser.svg",
+"category": "Feeding and milk",
+"search": "steriliser",
+"width": 380,
+"height": 600,
+"pale": true
+},
+{
+"name": "cooler",
+"file": "art/cooler.svg",
+"category": "Feeding and milk",
+"search": "cooler",
+"width": 620,
+"height": 395,
+"pale": false
+},
+{
+"name": "cooler_open",
+"file": "art/cooler_open.svg",
+"category": "Feeding and milk",
+"search": "cooler open",
+"width": 735,
+"height": 880,
+"pale": false
+},
+{
+"name": "ice_pack",
+"file": "art/ice_pack.svg",
+"category": "Feeding and milk",
+"search": "ice pack",
+"width": 170,
+"height": 130,
+"pale": false
+},
+{
+"name": "fridge",
+"file": "art/fridge.svg",
+"category": "Feeding and milk",
+"search": "fridge",
+"width": 410,
+"height": 465,
+"pale": false
+},
+{
+"name": "freezer",
+"file": "art/freezer.svg",
+"category": "Feeding and milk",
+"search": "freezer",
+"width": 370,
+"height": 410,
+"pale": false
+},
+{
+"name": "pot",
+"file": "art/pot.svg",
+"category": "Feeding and milk",
+"search": "pot boil water",
+"width": 570,
+"height": 660,
+"pale": false
+},
+{
+"name": "bag",
+"file": "art/bag.svg",
+"category": "Feeding and milk",
+"search": "bag carry",
+"width": 250,
+"height": 300,
+"pale": true
+},
+{
+"name": "tub",
+"file": "art/tub.svg",
+"category": "Bath and nappy",
+"search": "tub",
+"width": 690,
+"height": 225,
+"pale": true
+},
+{
+"name": "bath_baby",
+"file": "art/bath_baby.svg",
+"category": "Bath and nappy",
+"search": "bath baby",
+"width": 460,
+"height": 465,
+"pale": false
+},
+{
+"name": "bath_tub",
+"file": "art/bath_tub.svg",
+"category": "Bath and nappy",
+"search": "bath tub",
+"width": 460,
+"height": 220,
+"pale": false
+},
+{
+"name": "bath_hot",
+"file": "art/bath_hot.svg",
+"category": "Bath and nappy",
+"search": "bath hot",
+"width": 460,
+"height": 360,
+"pale": false
+},
+{
+"name": "bath_cold",
+"file": "art/bath_cold.svg",
+"category": "Bath and nappy",
+"search": "bath cold",
+"width": 460,
+"height": 335,
+"pale": false
+},
+{
+"name": "elbow_dip",
+"file": "art/elbow_dip.svg",
+"category": "Bath and nappy",
+"search": "elbow dip",
+"width": 480,
+"height": 485,
+"pale": false
+},
+{
+"name": "body_wash",
+"file": "art/body_wash.svg",
+"category": "Bath and nappy",
+"search": "body wash",
+"width": 340,
+"height": 390,
+"pale": true
+},
+{
+"name": "towel",
+"file": "art/towel.svg",
+"category": "Bath and nappy",
+"search": "towel",
+"width": 340,
+"height": 335,
+"pale": false
+},
+{
+"name": "baby_towel",
+"file": "art/baby_towel.svg",
+"category": "Bath and nappy",
+"search": "baby towel",
+"width": 350,
+"height": 415,
+"pale": false
+},
+{
+"name": "clean_eyes",
+"file": "art/clean_eyes.svg",
+"category": "Bath and nappy",
+"search": "clean eyes",
+"width": 420,
+"height": 445,
+"pale": false
+},
+{
+"name": "nappy",
+"file": "art/nappy.svg",
+"category": "Bath and nappy",
+"search": "nappy diaper dress",
+"width": 390,
+"height": 235,
+"pale": true
+},
+{
+"name": "nappy_dry",
+"file": "art/nappy_dry.svg",
+"category": "Bath and nappy",
+"search": "nappy dry no urine dehydration",
+"width": 400,
+"height": 300,
+"pale": true
+},
+{
+"name": "nappy_blood",
+"file": "art/nappy_blood.svg",
+"category": "Bath and nappy",
+"search": "nappy blood in motions stool",
+"width": 390,
+"height": 235,
+"pale": true
+},
+{
+"name": "umbilical_cord",
+"file": "art/umbilical_cord.svg",
+"category": "Bath and nappy",
+"search": "umbilical cord stump belly button",
+"width": 360,
+"height": 320,
+"pale": false
+},
+{
+"name": "soap",
+"file": "art/soap.svg",
+"category": "Bath and nappy",
+"search": "soap",
+"width": 210,
+"height": 135,
+"pale": false
+},
+{
+"name": "tap",
+"file": "art/tap.svg",
+"category": "Bath and nappy",
+"search": "tap",
+"width": 320,
+"height": 780,
+"pale": false
+},
+{
+"name": "water_drop",
+"file": "art/water_drop.svg",
+"category": "Bath and nappy",
+"search": "water drop",
+"width": 144,
+"height": 205,
+"pale": false
+},
+{
+"name": "vest",
+"file": "art/vest.svg",
+"category": "Clothes and warmth",
+"search": "vest",
+"width": 320,
+"height": 305,
+"pale": true
+},
+{
+"name": "cotton",
+"file": "art/cotton.svg",
+"category": "Clothes and warmth",
+"search": "cotton breathable soft fabric",
+"width": 320,
+"height": 390,
+"pale": true
+},
+{
+"name": "layers",
+"file": "art/layers.svg",
+"category": "Clothes and warmth",
+"search": "layers clothes stack dress",
+"width": 330,
+"height": 310,
+"pale": false
+},
+{
+"name": "sweater",
+"file": "art/sweater.svg",
+"category": "Clothes and warmth",
+"search": "sweater",
+"width": 430,
+"height": 310,
+"pale": false
+},
+{
+"name": "thick_jacket",
+"file": "art/thick_jacket.svg",
+"category": "Clothes and warmth",
+"search": "thick jacket",
+"width": 480,
+"height": 310,
+"pale": false
+},
+{
+"name": "cap",
+"file": "art/cap.svg",
+"category": "Clothes and warmth",
+"search": "cap",
+"width": 390,
+"height": 335,
+"pale": false
+},
+{
+"name": "baby_cap",
+"file": "art/baby_cap.svg",
+"category": "Clothes and warmth",
+"search": "baby cap",
+"width": 390,
+"height": 490,
+"pale": false
+},
+{
+"name": "socks_mittens",
+"file": "art/socks_mittens.svg",
+"category": "Clothes and warmth",
+"search": "socks mittens",
+"width": 450,
+"height": 310,
+"pale": false
+},
+{
+"name": "warm_room",
+"file": "art/warm_room.svg",
+"category": "Clothes and warmth",
+"search": "warm room home house temperature",
+"width": 420,
+"height": 360,
+"pale": false
+},
+{
+"name": "heater",
+"file": "art/heater.svg",
+"category": "Clothes and warmth",
+"search": "heater",
+"width": 350,
+"height": 385,
+"pale": false
+},
+{
+"name": "ac",
+"file": "art/ac.svg",
+"category": "Clothes and warmth",
+"search": "ac air conditioner draught",
+"width": 410,
+"height": 265,
+"pale": true
+},
+{
+"name": "fan",
+"file": "art/fan.svg",
+"category": "Clothes and warmth",
+"search": "fan",
+"width": 410,
+"height": 325,
+"pale": false
+},
+{
+"name": "snowflake",
+"file": "art/snowflake.svg",
+"category": "Clothes and warmth",
+"search": "snowflake",
+"width": 150,
+"height": 150,
+"pale": false
+},
+{
+"name": "sun",
+"file": "art/sun.svg",
+"category": "Clothes and warmth",
+"search": "sun",
+"width": 490,
+"height": 490,
+"pale": false
+},
+{
+"name": "hands_washing",
+"file": "art/hands_washing.svg",
+"category": "Hygiene and hand washing",
+"search": "hands washing",
+"width": 660,
+"height": 430,
+"pale": true
+},
+{
+"name": "wash_1",
+"file": "art/wash_1.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 1",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "wash_2",
+"file": "art/wash_2.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 2",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "wash_3",
+"file": "art/wash_3.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 3",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "wash_4",
+"file": "art/wash_4.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 4",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "wash_5",
+"file": "art/wash_5.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 5",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "wash_6",
+"file": "art/wash_6.svg",
+"category": "Hygiene and hand washing",
+"search": "wash 6",
+"width": 430,
+"height": 390,
+"pale": false
+},
+{
+"name": "hand",
+"file": "art/hand.svg",
+"category": "Hygiene and hand washing",
+"search": "hand",
+"width": 205,
+"height": 320,
+"pale": false
+},
+{
+"name": "dirty_hand",
+"file": "art/dirty_hand.svg",
+"category": "Hygiene and hand washing",
+"search": "dirty hand soiled hands",
+"width": 370,
+"height": 360,
+"pale": false
+},
+{
+"name": "sanitizer",
+"file": "art/sanitizer.svg",
+"category": "Hygiene and hand washing",
+"search": "sanitizer hand rub alcohol",
+"width": 210,
+"height": 325,
+"pale": true
+},
+{
+"name": "mask_n95",
+"file": "art/mask_n95.svg",
+"category": "Hygiene and hand washing",
+"search": "mask n95",
+"width": 420,
+"height": 245,
+"pale": true
+},
+{
+"name": "mask_surgical",
+"file": "art/mask_surgical.svg",
+"category": "Hygiene and hand washing",
+"search": "mask surgical",
+"width": 420,
+"height": 190,
+"pale": false
+},
+{
+"name": "germ",
+"file": "art/germ.svg",
+"category": "Hygiene and hand washing",
+"search": "germ virus bacteria infection",
+"width": 170,
+"height": 170,
+"pale": false
+},
+{
+"name": "germ_sad",
+"file": "art/germ_sad.svg",
+"category": "Hygiene and hand washing",
+"search": "germ sad",
+"width": 170,
+"height": 170,
+"pale": false
+},
+{
+"name": "antibody",
+"file": "art/antibody.svg",
+"category": "Hygiene and hand washing",
+"search": "antibody immunity",
+"width": 280,
+"height": 280,
+"pale": false
+},
+{
+"name": "hospital",
+"file": "art/hospital.svg",
+"category": "Hospital and medicine",
+"search": "hospital emergency doctor visit",
+"width": 420,
+"height": 372,
+"pale": true
+},
+{
+"name": "ambulance",
+"file": "art/ambulance.svg",
+"category": "Hospital and medicine",
+"search": "ambulance emergency urgent",
+"width": 605,
+"height": 385,
+"pale": true
+},
+{
+"name": "incubator",
+"file": "art/incubator.svg",
+"category": "Hospital and medicine",
+"search": "incubator NICU stay",
+"width": 570,
+"height": 510,
+"pale": false
+},
+{
+"name": "ventilator",
+"file": "art/ventilator.svg",
+"category": "Hospital and medicine",
+"search": "ventilator",
+"width": 410,
+"height": 360,
+"pale": true
+},
+{
+"name": "medicine",
+"file": "art/medicine.svg",
+"category": "Hospital and medicine",
+"search": "medicine",
+"width": 220,
+"height": 315,
+"pale": false
+},
+{
+"name": "syringe",
+"file": "art/syringe.svg",
+"category": "Hospital and medicine",
+"search": "syringe vaccine injection immunisation",
+"width": 220,
+"height": 390,
+"pale": false
+},
+{
+"name": "eye_drops",
+"file": "art/eye_drops.svg",
+"category": "Hospital and medicine",
+"search": "eye drops medicine",
+"width": 270,
+"height": 420,
+"pale": true
+},
+{
+"name": "brain",
+"file": "art/brain.svg",
+"category": "Body parts",
+"search": "brain development",
+"width": 350,
+"height": 325,
+"pale": false
+},
+{
+"name": "heart",
+"file": "art/heart.svg",
+"category": "Body parts",
+"search": "heart advantage love",
+"width": 360,
+"height": 300,
+"pale": false
+},
+{
+"name": "lungs",
+"file": "art/lungs.svg",
+"category": "Body parts",
+"search": "lungs breathing bronchitis",
+"width": 500,
+"height": 310,
+"pale": false
+},
+{
+"name": "eye",
+"file": "art/eye.svg",
+"category": "Body parts",
+"search": "eye",
+"width": 390,
+"height": 280,
+"pale": false
+},
+{
+"name": "ear",
+"file": "art/ear.svg",
+"category": "Body parts",
+"search": "ear",
+"width": 370,
+"height": 315,
+"pale": false
+},
+{
+"name": "nose",
+"file": "art/nose.svg",
+"category": "Body parts",
+"search": "nose",
+"width": 250,
+"height": 345,
+"pale": false
+},
+{
+"name": "tongue",
+"file": "art/tongue.svg",
+"category": "Body parts",
+"search": "tongue",
+"width": 350,
+"height": 250,
+"pale": false
+},
+{
+"name": "tooth",
+"file": "art/tooth.svg",
+"category": "Body parts",
+"search": "tooth",
+"width": 260,
+"height": 300,
+"pale": true
+},
+{
+"name": "retina",
+"file": "art/retina.svg",
+"category": "Body parts",
+"search": "retina",
+"width": 340,
+"height": 345,
+"pale": false
+},
+{
+"name": "retina_healthy",
+"file": "art/retina_healthy.svg",
+"category": "Body parts",
+"search": "retina healthy",
+"width": 340,
+"height": 345,
+"pale": false
+},
+{
+"name": "eye_vessels",
+"file": "art/eye_vessels.svg",
+"category": "Body parts",
+"search": "eye vessels",
+"width": 424,
+"height": 220,
+"pale": true
+},
+{
+"name": "eye_blind",
+"file": "art/eye_blind.svg",
+"category": "Body parts",
+"search": "eye blind",
+"width": 404,
+"height": 260,
+"pale": false
+},
+{
+"name": "kajal",
+"file": "art/kajal.svg",
+"category": "Home practices to avoid",
+"search": "kajal kohl surma",
+"width": 350,
+"height": 330,
+"pale": false
+},
+{
+"name": "honey",
+"file": "art/honey.svg",
+"category": "Home practices to avoid",
+"search": "honey",
+"width": 330,
+"height": 440,
+"pale": false
+},
+{
+"name": "sugar_water",
+"file": "art/sugar_water.svg",
+"category": "Home practices to avoid",
+"search": "sugar water",
+"width": 370,
+"height": 390,
+"pale": false
+},
+{
+"name": "gripe_water",
+"file": "art/gripe_water.svg",
+"category": "Home practices to avoid",
+"search": "gripe water",
+"width": 360,
+"height": 370,
+"pale": false
+},
+{
+"name": "smoke",
+"file": "art/smoke.svg",
+"category": "Home practices to avoid",
+"search": "smoke cigarette smoking",
+"width": 400,
+"height": 380,
+"pale": false
+},
+{
+"name": "sambrani",
+"file": "art/sambrani.svg",
+"category": "Home practices to avoid",
+"search": "sambrani dhoop loban incense smoke",
+"width": 290,
+"height": 440,
+"pale": false
+},
+{
+"name": "agarbatti",
+"file": "art/agarbatti.svg",
+"category": "Home practices to avoid",
+"search": "agarbatti incense stick",
+"width": 290,
+"height": 560,
+"pale": false
+},
+{
+"name": "mustard_pillow",
+"file": "art/mustard_pillow.svg",
+"category": "Home practices to avoid",
+"search": "mustard pillow",
+"width": 430,
+"height": 215,
+"pale": false
+},
+{
+"name": "perfume",
+"file": "art/perfume.svg",
+"category": "Home practices to avoid",
+"search": "perfume",
+"width": 290,
+"height": 385,
+"pale": false
+},
+{
+"name": "rattle",
+"file": "art/rattle.svg",
+"category": "Play and senses",
+"search": "rattle",
+"width": 480,
+"height": 385,
+"pale": false
+},
+{
+"name": "bell",
+"file": "art/bell.svg",
+"category": "Play and senses",
+"search": "bell",
+"width": 490,
+"height": 370,
+"pale": false
+},
+{
+"name": "red_ball",
+"file": "art/red_ball.svg",
+"category": "Play and senses",
+"search": "red ball",
+"width": 260,
+"height": 280,
+"pale": false
+},
+{
+"name": "yellow_ball",
+"file": "art/yellow_ball.svg",
+"category": "Play and senses",
+"search": "yellow ball",
+"width": 260,
+"height": 280,
+"pale": false
+},
+{
+"name": "woollen_ball",
+"file": "art/woollen_ball.svg",
+"category": "Play and senses",
+"search": "woollen ball",
+"width": 325,
+"height": 280,
+"pale": false
+},
+{
+"name": "bullseye_card",
+"file": "art/bullseye_card.svg",
+"category": "Play and senses",
+"search": "bullseye card black and white contrast vision",
+"width": 280,
+"height": 355,
+"pale": true
+},
+{
+"name": "plain_card",
+"file": "art/plain_card.svg",
+"category": "Play and senses",
+"search": "plain card",
+"width": 280,
+"height": 355,
+"pale": true
+},
+{
+"name": "book",
+"file": "art/book.svg",
+"category": "Play and senses",
+"search": "book",
+"width": 390,
+"height": 265,
+"pale": true
+},
+{
+"name": "ruler",
+"file": "art/ruler.svg",
+"category": "Play and senses",
+"search": "ruler",
+"width": 490,
+"height": 220,
+"pale": false
+},
+{
+"name": "loudspeaker",
+"file": "art/loudspeaker.svg",
+"category": "Play and senses",
+"search": "loudspeaker loud noise",
+"width": 510,
+"height": 355,
+"pale": false
+},
+{
+"name": "cooker",
+"file": "art/cooker.svg",
+"category": "Play and senses",
+"search": "cooker loud kitchen noise",
+"width": 570,
+"height": 565,
+"pale": false
+},
+{
+"name": "mixer",
+"file": "art/mixer.svg",
+"category": "Play and senses",
+"search": "mixer",
+"width": 490,
+"height": 385,
+"pale": false
+},
+{
+"name": "camera_flash",
+"file": "art/camera_flash.svg",
+"category": "Play and senses",
+"search": "camera flash",
+"width": 400,
+"height": 340,
+"pale": false
+},
+{
+"name": "phone",
+"file": "art/phone.svg",
+"category": "Play and senses",
+"search": "phone",
+"width": 300,
+"height": 390,
+"pale": false
+},
+{
+"name": "pillow",
+"file": "art/pillow.svg",
+"category": "Play and senses",
+"search": "pillow",
+"width": 430,
+"height": 215,
+"pale": false
+},
+{
+"name": "window_day",
+"file": "art/window_day.svg",
+"category": "Room, light and travel",
+"search": "window day",
+"width": 400,
+"height": 365,
+"pale": true
+},
+{
+"name": "curtains",
+"file": "art/curtains.svg",
+"category": "Room, light and travel",
+"search": "curtains ventilated room daylight",
+"width": 460,
+"height": 395,
+"pale": true
+},
+{
+"name": "door",
+"file": "art/door.svg",
+"category": "Room, light and travel",
+"search": "door",
+"width": 320,
+"height": 370,
+"pale": false
+},
+{
+"name": "night_lamp",
+"file": "art/night_lamp.svg",
+"category": "Room, light and travel",
+"search": "night lamp",
+"width": 345,
+"height": 385,
+"pale": false
+},
+{
+"name": "moon",
+"file": "art/moon.svg",
+"category": "Room, light and travel",
+"search": "moon night sleep",
+"width": 310,
+"height": 315,
+"pale": false
+},
+{
+"name": "van",
+"file": "art/van.svg",
+"category": "Room, light and travel",
+"search": "van transport carry",
+"width": 590,
+"height": 335,
+"pale": false
+},
+{
+"name": "apple",
+"file": "art/apple.svg",
+"category": "Food",
+"search": "apple",
+"width": 300,
+"height": 290,
+"pale": false
+},
+{
+"name": "carrot",
+"file": "art/carrot.svg",
+"category": "Food",
+"search": "carrot",
+"width": 210,
+"height": 355,
+"pale": false
+},
+{
+"name": "tick",
+"file": "art/tick.svg",
+"category": "Signs and helpers",
+"search": "tick",
+"width": 290,
+"height": 290,
+"pale": false
+},
+{
+"name": "cross",
+"file": "art/cross.svg",
+"category": "Signs and helpers",
+"search": "cross",
+"width": 290,
+"height": 290,
+"pale": false
+},
+{
+"name": "question",
+"file": "art/question.svg",
+"category": "Signs and helpers",
+"search": "question doubt change ask",
+"width": 300,
+"height": 300,
+"pale": false
+},
+{
+"name": "warning",
+"file": "art/warning.svg",
+"category": "Signs and helpers",
+"search": "warning danger what not to do",
+"width": 340,
+"height": 300,
+"pale": false
+},
+{
+"name": "lightbulb",
+"file": "art/lightbulb.svg",
+"category": "Signs and helpers",
+"search": "lightbulb idea bright light",
+"width": 430,
+"height": 400,
+"pale": false
+},
+{
+"name": "magnifier",
+"file": "art/magnifier.svg",
+"category": "Signs and helpers",
+"search": "magnifier",
+"width": 310,
+"height": 315,
+"pale": false
+},
+{
+"name": "calendar",
+"file": "art/calendar.svg",
+"category": "Signs and helpers",
+"search": "calendar days weeks daily schedule",
+"width": 300,
+"height": 310,
+"pale": true
+},
+{
+"name": "stopwatch",
+"file": "art/stopwatch.svg",
+"category": "Signs and helpers",
+"search": "stopwatch minutes seconds duration time limit",
+"width": 300,
+"height": 345,
+"pale": false
+}
+]
+}

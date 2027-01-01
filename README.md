@@ -367,6 +367,7 @@ pauses and repeats, cuts it into parts, and shows you the pictures before it ren
 | **Travel Film** | Trips and places. Wide cinema bars, one small title, long quiet shots, then a fast run on the song. |
 | **Clean Talk** | Talking head and tips. Small zooms, big words beside your face, cards between points. |
 | **Beauty Steps** | Makeup and get ready with me. Numbered steps, product names with shade, soft captions. |
+| **Kids Pop** | Kids, parenting and hospital videos. Full-screen cartoon slates with 208 characters, bouncy letters and its own ukulele track. |
 | **Long Story** | YouTube essays, tutorials and vlogs, 5 to 60 minutes. Cold open, chapters, numbers and quotes. |
 
 English works out of the box. Hindi and Marathi need the optional language model.

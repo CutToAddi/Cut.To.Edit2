@@ -106,8 +106,34 @@ class Whole(unittest.TestCase):
         self.assertEqual(r["status"], "cut", r); B = self.film(r["project_id"], "film.mp4"); self.assertEqual(B["stage"], "done", B.get("error")); self.assertEqual(B["frames"]["expected"], B["frames"]["rendered"])
         im = wd.still(self.d / "film.mp4", 2); self.assertLess(im[:100].mean(), 4); self.assertGreater(im[400:600].mean(), 20)
 
+    def kids(self, *slates, **k):
+        return self.build(new=dict(template="kids-pop", clips=[str(self.d / "talk.mp4")], sections=[dict(title="All", lines="2-4", why="the whole lesson")], slates=list(slates), **k))
+
+    def test_kids_pop(self):
+        hero = dict(type="hero", line=2, title=["एक महीना", "30 days"], title_at=["~tried", "~30"], art="book", bg="sky"); speaker = dict(type="speaker", line=4, title="Start", bg="mint")
+        r = self.kids(hero, speaker, title="My Book"); self.assertEqual(r["status"], "cut", r); self.assertEqual([s.split()[1] for s in r["slates"]], ["logo", "hero", "speaker", "logo"])
+        c = self.build(r["project_id"], change=dict(remove=[1]), dry=True); self.assertEqual(len(c["slates"]), 3)
+        B = self.film(r["project_id"], "kids.mp4"); self.assertEqual(B["stage"], "done", B.get("error")); self.assertEqual(B["frames"]["expected"], B["frames"]["rendered"])
+        b, g, x = wd.still(self.d / "kids.mp4", 5)[540, 20]; self.assertGreater(min(b, g, x), 150)      # the sky slate, not the footage
+
+    def test_kids_pop_problems(self):
+        for s, words_ in ((dict(type="hero", line=2, title="A", art="dragon"), "no character"), (dict(type="hero", line=2, title="A", title_at="~banana", art="book"), "not spoken"), (dict(type="hero", line=0, title="A", art="book"), "not in the cut"), (dict(type="hero", line=2, title="A"), "needs art")):
+            r = self.kids(s); self.assertEqual(r["status"], "decide_again"); self.assertIn(words_, " ".join(r["problems"]))
+        r = self.kids(dict(type="hero", line=2, title="A", art="book"), dict(type="tag", line=2, text="hi")); self.assertIn("belongs on the talking shot", " ".join(r["problems"]))
+        with self.assertRaises(ValueError): self.build(new=self.ask(slates=[dict(type="hero")]))
+
+    def test_every_kids_slate_can_be_drawn(self):
+        from cuttoedit.engine import kids, kids_cards as kc
+        it = lambda n: [dict(art="soap", label=f"Item {i}") for i in range(n)]; P = dict(hero=dict(title="A", art="baby"), items=dict(title="A", items=it(6)), choice=dict(items=it(2)), number=dict(value="3", clock_hours=3), timer=dict(title="A", to=10, art="pot"), chain=dict(title="A", items=it(3)),
+                 track=dict(title="A", moves=[dict(to="left"), dict(to="right")]), speaker=dict(title="A", window=[.3, .1, .3, .6]), logo=dict(title="A"), tag=dict(text="A"), step=dict(art="wash_1", text="A", number=1), bubble=dict(text="A"), title=dict(text="A"), name=dict(text="A", role="B"), circle=dict(), character=dict(art="kid"))
+        self.assertEqual(set(P), {*kc.TYPES, *kids.STICKERS}); sc = [dict(v, type=k, t0=i * 4.0, t1=i * 4.0 + 4) for i, (k, v) in enumerate(P.items())]; slates, _, bad, _ = kids.build(sc, []); self.assertEqual(bad, [])
+        with kids.Painter(slates, (1920, 1080)) as p:
+            for s in slates: im = p.put(np.zeros((1080, 1920, 3), np.uint8), s["t0"] + 2.5); self.assertGreater(im.mean(), .2, s["type"])
+        for names in kids.characters().values():
+            for n in names: self.assertIn(n, kc.ART); self.assertTrue((kids.HOME / "art" / f"{n}.svg").is_file())
+
     def test_other_tools_point_here(self):
-        for t in ("wide-travel", "wide-talk", "wide-makeup", "wide-story"): self.assertIn(t, we.styles(server)); self.assertTrue((env.PKG / "templates" / t / "preview.jpg").is_file())
+        for t in ("wide-travel", "wide-talk", "wide-makeup", "wide-story", "kids-pop"): self.assertIn(t, we.styles(server)); self.assertTrue((env.PKG / "templates" / t / "preview.jpg").is_file())
 
 
 if __name__ == "__main__": unittest.main()

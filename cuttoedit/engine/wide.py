@@ -158,9 +158,9 @@ def window(ratio, level=1.0, who=None):
 
 
 # ------------------------------------------------------------------ building a talking video
-def talk(sections, hook, lines, looks, rules, persons=None, title=None):
+def talk(sections, hook, lines, looks, rules, persons=None, lead=0.0):
     """-> (pics, sounds, where, chapters, length). where(line, word) gives the second of the finished video."""
-    limit = lambda t: rules["longest_open_s"] if t < 45 else rules["longest_s"]; pics, sounds, spans, chapters = [], [], [], []; t = 0.0; step = 0
+    limit = lambda t: rules["longest_open_s"] if t < 45 else rules["longest_s"]; pics, sounds, spans, chapters = [], [], [], []; t = frame(lead); step = 0
     persons = persons or {}; levels = rules["zooms"]
     def say(ids):
         nonlocal t, step
@@ -171,6 +171,7 @@ def talk(sections, hook, lines, looks, rules, persons=None, title=None):
                 pics.append(dict(t0=s, t1=frame(t), clip=p[0], start=a, speed=1, r=window(looks[p[0]], level, persons.get(p[0])), push=1.0, kind="talk"))
             if len(c) == 2 and c[1] - c[0] > 4 and rules.get("drift", True) and pics[first]["r"]: pics[first]["push"] = 1.045
             sounds.append(dict(t0=a0, t1=frame(t), clip=p[0], start=p[1], speed=1, db=-17)); spans.append((p[0], p[1], p[2], a0, tuple(p[3])))
+    if lead: pics.append(dict(t0=0.0, t1=t, clip=None, kind="card", color=rules.get("back", "#000000")))
     if hook: say(hook)
     hook_spans = len(spans); long_ = len(sections) > 1
     for i, s in enumerate(sections):
@@ -323,7 +324,7 @@ def _win(p, k): r = p["r"]; z = 1 + (p["push"] - 1) * k; return dr.tighter(r, z)
 
 def view(pics, paths, t):
     p = next((p for p in pics if p["t0"] - 1e-6 <= t < p["t1"]), pics[-1])
-    if p["clip"] is None: return np.zeros((H, W, 3), np.uint8)
+    if p["clip"] is None: c = p.get("color", "#000000"); return np.full((H, W, 3), [int(c[i:i + 2], 16) for i in (5, 3, 1)], np.uint8)
     im = still(paths[p["clip"]], p["start"] + (t - p["t0"]) * p["speed"])
     if im is None: return np.zeros((H, W, 3), np.uint8)
     return whole(im) if p["r"] is None else dr._show(im, _win(p, (t - p["t0"]) / max(.05, p["t1"] - p["t0"])), (W, H)).copy()
@@ -333,6 +334,8 @@ def stills(cut, paths, times):
     fs = [round(t * FPS) for t in times]; gs = cut["graphics"]; pick = {i: [f for f in fs if round(g["t0"] * FPS) <= f < round(g["t1"] * FPS)] for i, g in enumerate(gs)}
     rows = draw(gs, cut["style"], {i: f for i, f in pick.items() if f})
     with ThreadPoolExecutor(4) as ex: ims = list(ex.map(lambda f: view(cut["pics"], paths, f / FPS), fs))
+    from cuttoedit.engine import kids
+    with kids.Painter(cut.get("slates") or [], (W, H)) as p: ims = [p.put(im, f / FPS) for f, im in zip(fs, ims)]
     for f, im in zip(fs, ims):
         bars(im, cut["style"].get("bars"))
         for r in rows:
@@ -358,7 +361,7 @@ def shoot(p, paths, out):
     """Write one picture of the cut, exactly as many frames as it needs."""
     n = round(p["t1"] * FPS) - round(p["t0"] * FPS)
     if p["clip"] is None:
-        subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"color=black:s={W}x{H}:r={FPS}", "-frames:v", str(n), *ENC, "-crf", "16", str(out)], check=True); return
+        subprocess.run([env.ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", f"color=0x{p.get('color', '#000000')[1:]}:s={W}x{H}:r={FPS}", "-frames:v", str(n), *ENC, "-crf", "16", str(out)], check=True); return
     src = Path(paths[p["clip"]])
     if src.suffix.lower() in PICTURES:
         im = cv2.imread(str(src)); k = min(1, 3200 / max(im.shape[:2])); im = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im; e = _pipe(out); fixed = whole(im) if p["r"] is None else None
@@ -429,15 +432,16 @@ def finish(cut, paths, work, out, say=lambda s: None):
         done[0] += 1; say(f"cutting {done[0]}/{len(pics)}")
     with ThreadPoolExecutor(3) as ex: list(ex.map(one, range(len(pics))))
     say("drawing graphics"); rows = sorted((r for g in draw(cut["graphics"], cut["style"]) for r in g), key=lambda r: r[0]); order = {id(r): i for i, r in enumerate(rows)}; frames = round(total * FPS); size = W * H * 3; done[0] = 0
-    def burn(i):                                                 # only pictures that carry a graphic are written again
+    slates = cut.get("slates") or []
+    def burn(i, painter):                                                 # only pictures that carry a graphic are written again
         a, z = round(pics[i]["t0"] * FPS), round(pics[i]["t1"] * FPS); mine = [r for r in rows if r[0] < z and r[1] >= a]; f = work / f"b{i:04d}.mp4"; drawn = {}
-        if mine or cut["style"].get("bars"):
+        if mine or any(s["t0"] * FPS < z and s["t1"] * FPS > a for s in slates) or cut["style"].get("bars"):
             r = subprocess.Popen([env.ffmpeg(), "-v", "error", "-i", str(files[i]), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE); e = _pipe(f, "18")
             try:
                 for k in range(a, z):
                     buf = r.stdout.read(size)
                     if len(buf) < size: raise RuntimeError(f"picture {i + 1} ends early, at {k / FPS:.1f} s")
-                    im = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); bars(im, cut["style"].get("bars"))
+                    im = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy(); im = painter.put(im, k / FPS); bars(im, cut["style"].get("bars"))
                     now = sorted((q for q in mine if q[0] <= k <= q[1]), key=lambda q: order[id(q)]); drawn = {id(q): drawn.get(id(q)) or unpack(q) for q in now}
                     for q in now: put(im, drawn[id(q)])
                     e.stdin.write(im.tobytes())
@@ -445,7 +449,8 @@ def finish(cut, paths, work, out, say=lambda s: None):
             _close(e, "a part"); files[i].unlink()
         else: f = files[i]
         done[0] += 1; say(f"adding graphics {done[0]}/{len(pics)}"); return f
-    with ThreadPoolExecutor(3) as ex: parts = list(ex.map(burn, range(len(pics))))
+    from cuttoedit.engine import kids
+    parts = kids.each(len(pics), slates, (W, H), burn)
     lst = work / "list.txt"; lst.write_text("".join(f"file '{f.resolve().as_posix()}'\n" for f in parts), encoding="utf-8"); say("mixing sound")
     voice(cut["sounds"], paths, total, work / "voice.wav"); effects(cut["cues"], total, work / "fx.raw")
     args = ["-i", str(work / "voice.wav"), "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", str(work / "fx.raw")]; talky = cut["kind"] == "talk"; song = cut.get("song")

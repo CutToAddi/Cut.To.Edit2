@@ -13,6 +13,7 @@ import numpy as np
 from cuttoedit import env
 from cuttoedit import journey_edit as je
 from cuttoedit.engine import journey as jy
+from cuttoedit.engine import kids
 from cuttoedit.engine import wide as wd
 
 PAGE = 220
@@ -107,18 +108,18 @@ def find(server, clips, extra, language, from_line):
     return [json.dumps(info, ensure_ascii=False)] + ([sheet(server, ims[:40], labels)] if ims else [])
 
 
-FIELDS = ("template", "clips", "language", "sections", "hook", "visuals", "title", "captions", "song", "song_hit", "shots", "feeling", "opening", "ending", "accent")
+FIELDS = ("template", "clips", "language", "sections", "hook", "visuals", "title", "captions", "song", "song_hit", "shots", "feeling", "opening", "ending", "accent", "slates", "logo")
 
 
 def merge(old, new, change):
     """Keep every earlier decision that was not mentioned. Saves sending a long video's plan again for one small change."""
-    r = dict(old); r.update({k: v for k, v in new.items() if v is not None}); vs = list(r.get("visuals") or [])
+    r = dict(old); r.update({k: v for k, v in new.items() if v is not None}); key = "slates" if r.get("template") == "kids-pop" else "visuals"; vs = list(r.get(key) or [])
     if change:
         if not isinstance(change, dict) or set(change) - {"remove", "change", "add"}: raise ValueError('change_visuals looks like {"remove": [3], "change": {"5": {"text": "new"}}, "add": [{...}]}')
         bad = [i for i in [*change.get("remove", []), *map(int, change.get("change", {}))] if not 0 <= int(i) < len(vs)]
         if bad: raise ValueError(f"there is no visual {bad}. They are numbered 0 to {len(vs) - 1}")
         for i, c in change.get("change", {}).items(): vs[int(i)] = {**vs[int(i)], **c}
-        vs = [v for i, v in enumerate(vs) if i not in {int(x) for x in change.get("remove", [])}] + list(change.get("add", [])); r["visuals"] = vs
+        vs = [v for i, v in enumerate(vs) if i not in {int(x) for x in change.get("remove", [])}] + list(change.get("add", [])); r[key] = vs
     return r
 
 
@@ -130,7 +131,13 @@ def plan(server, r):
         style["theme"]["accent"] = "#" + str(r["accent"]).lstrip("#"); b, g, x = server._hex_bgr(r["accent"]); style["theme"]["onAccent"] = "#111111" if .3 * x + .59 * g + .11 * b > 150 else "#ffffff"
     if not r.get("clips"): raise ValueError("clips are missing")
     paths = dict(enumerate(files(server, r["clips"]), 1)); looks = {i: wd.shape(p) for i, p in paths.items()}; track = m = None; loud = None; late = 0.0; start = 0.0; model = detector(); cues = []; chapters = []
-    if r.get("song"): track, m, loud = je.hear_song(server, r["song"])
+    pop = r.get("template") == "kids-pop"; slates = []; logo = server._resolve_file(r["logo"], server.IMAGE_EXT, "logo").resolve().as_uri()[7:] if r.get("logo") else None
+    if not pop and (r.get("slates") or logo): raise ValueError("slates and logo belong to template kids-pop")
+    if pop and not r.get("slates"): raise ValueError("kids-pop needs slates. Call kids_pop_guide, then decide one for every idea.")
+    if pop and r.get("shots"): raise ValueError("kids-pop needs somebody talking")
+    if pop and any(v.get("type") != "cutaway" for v in r.get("visuals") or []): raise ValueError("In kids-pop words and pictures are slates. visuals may only hold cutaways.")
+    if r.get("song") and r["song"] != "none": track, m, loud = je.hear_song(server, r["song"])
+    elif pop and not r.get("song"): track = kids.MUSIC
     if r.get("shots"):
         clean, bad, more = jy.check(r["shots"], {i: 1e4 if p.suffix.lower() in wd.PICTURES else env.duration(p) for i, p in paths.items()}, r.get("feeling"), r.get("opening"), r.get("ending"), 300)
         notes += [n for n in more if "15 to 40" not in n]
@@ -167,8 +174,9 @@ def plan(server, r):
             fs = [f for t in ts if (f := wd.face(wd.still(p, t), model))]
             if fs: mids[i] = tuple(float(np.median([f[k] for f in fs])) for k in range(3))
         for i, f in mids.items():
-            if f[2] > .5: notes.append(f"In {paths[i].name} the face fills the picture, so there is no free side. Prefer cutaways, product, lower and captions over word, stat and list.")
-        pics, sounds, where, chapters, total = wd.talk(sections, hook, lines, looks, rules, mids); kind = "talk"; graphics = []; cuts = []
+            if f[2] > .5 and not pop: notes.append(f"In {paths[i].name} the face fills the picture, so there is no free side. Prefer cutaways, product, lower and captions over word, stat and list.")
+        lead = float(rules["lead_s"]) if pop and (logo or r.get("title")) else 0.0
+        pics, sounds, where, chapters, total = wd.talk(sections, hook, lines, looks, rules, mids, lead); kind = "talk"; graphics = []; cuts = []
         opens = sum(p["t1"] - p["t0"] for p in pics if p["t0"] < sections[0]["t0"] and p["kind"] == "talk")
         if opens > 20: notes.append(f"The hook lasts {opens:.0f} s. 5 to 15 s raises a question; longer answers it.")
         if total > 180 and not hook: notes.append("No hook. Is the very first line really the strongest way in?")
@@ -176,7 +184,7 @@ def plan(server, r):
         for i, s in enumerate(sections, 1):
             if "card" in s: graphics.append(dict(type="card", t0=s["card"][0], t1=s["card"][1], text=s["title"], number=str(i)))
             elif s["title"] and len(sections) > 1 and rules["chapter"] == "tag": graphics.append(wd.graphic(dict(type="step", text=s["title"][:34], number=str(i)), s["t0"] + .15, rules, s["t1"]))
-        if r.get("title"): t = r["title"] if isinstance(r["title"], dict) else dict(text=r["title"]); graphics.append(wd.graphic(dict(t, type="title"), .2 if opens > 2.5 else sections[0]["t0"] + .2, rules, total))
+        if r.get("title") and not pop: t = r["title"] if isinstance(r["title"], dict) else dict(text=r["title"]); graphics.append(wd.graphic(dict(t, type="title"), .2 if opens > 2.5 else sections[0]["t0"] + .2, rules, total))
         for i, v in enumerate(r.get("visuals") or []):
             try:
                 n = v.get("line")
@@ -206,7 +214,7 @@ def plan(server, r):
                     if b["type"] == "step" and a["type"] == "title": b["t0"] = a["t1"]; b["t1"] = wd.frame(min(total, b["t0"] + 2.6)); continue
                     a["t1"] = max(a["t0"] + .5, b["t0"]); notes.append(f"Two graphics at {wd.clock(b['t0'])}. The first one leaves early.")
         caps = []
-        for s in [dict(ids=hook, t0=0, t1=opens)] * bool(hook) + sections:  # a hook line may be heard twice: each time with its own words
+        for s in [dict(ids=hook, t0=lead, t1=opens)] * bool(hook) + sections:  # a hook line may be heard twice: each time with its own words
             off = {}; t = s["t0"]
             for p in wd.pieces(s["ids"], lines):
                 for n in p[3]: off.setdefault(n, (t, p[1]))
@@ -217,11 +225,22 @@ def plan(server, r):
         if show not in ("full", "none"): raise ValueError("captions must be full or none")
         if show == "full": graphics = [c for c in caps if not any(g["t0"] < c["t1"] and c["t0"] < g["t1"] and g["type"] in ("card", "quote", "lower", "title") for g in graphics)] + graphics
         if rules["sounds"]: cues = [(g["t0"], dict(card="whoosh", word="pop", stat="tick", product="pop", step="pop").get(g["type"]), dict(card=.10).get(g["type"], .07)) for g in graphics if g["type"] in ("card", "word", "stat", "product", "step")]
+        if pop:
+            kept = {*seen, *hook}; said = []
+            for s in [dict(ids=hook, t0=lead)] * bool(hook) + sections:
+                t = s["t0"]
+                for _, a, z, ids in wd.pieces(s["ids"], lines): said += [dict(w=w["w"], t0=round(t + w["t0"] - a, 3), t1=round(t + w["t1"] - a, 3)) for n in ids for w in lines[n]["words"] if a <= w["t0"] < z]; t += z - a
+            def view(t): q = next((q for q in pics if q["t0"] <= t < q["t1"] and q["kind"] == "talk"), None); return (q["r"], mids.get(q["clip"])) if q else (None, None)
+            name = r.get("title") or ""; name = name.get("text", "") if isinstance(name, dict) else str(name); words_ = name.split(); half = (len(words_) + 1) // 2
+            sc, bad = kids.scenes(r["slates"], where, lines, kept, view, [" ".join(words_[:half]), " ".join(words_[half:])] if len(words_) > 1 else [name], logo, lead, total, rules["end_s"])
+            if not bad: slates, cues, bad, more = kids.build(sc, said, logo); notes += more
+            if bad: return None, paths, bad, notes
+            if lead: pics.append(dict(t0=total, t1=wd.frame(total + rules["end_s"]), clip=None, kind="card", color=rules["back"])); total = pics[-1]["t1"]
         labels = []; extra = dict(kept_lines=len(seen), dropped_lines=len(lines) - len(seen))
     if track and kind == "talk": start = float(r.get("song_hit") or 0)
-    rhythm, more = wd.measure(pics, graphics, total, rules); notes += more
+    rhythm, more = wd.measure(pics, graphics + slates, total, rules); notes += more
     if any(v is None for v in (p.get("r", 0) for p in pics if p["clip"])): notes.append("Some clips are vertical. They are shown whole, in front of a soft copy of themselves. Horizontal footage looks better here.")
-    cut = dict(kind=kind, style=style, pics=pics, sounds=sounds, graphics=graphics, cues=cues, chapters=chapters, length=total, captions=caps, song=dict(file=str(track), **{"from": round(start, 3)}, late=round(late, 3)) if track else None, rhythm={**rhythm, **extra})
+    cut = dict(kind=kind, style=style, slates=slates, pics=pics, sounds=sounds, graphics=graphics, cues=cues, chapters=chapters, length=total, captions=caps, song=dict(file=str(track), **{"from": round(start, 3)}, late=round(late, 3)) if track else None, rhythm={**rhythm, **extra})
     return cut, paths, [], notes
 
 
@@ -229,7 +248,7 @@ def build(server, pid, new, change, dry_run):
     old = json.loads((server._project(pid)[0] / "wide.json").read_text(encoding="utf-8"))["request"] if pid else {}
     r = merge(old, new, change); cut, paths, bad, notes = plan(server, r)
     if bad: return json.dumps(dict(status="decide_again", problems=bad, notes=notes), ensure_ascii=False)
-    report = dict(rhythm=cut["rhythm"], chapters=[f"{wd.clock(c['t'])} {c['title']}" for c in cut["chapters"]], visuals=[f"{g.get('visual', '-')}: {wd.clock(g['t0'])} {g['type']} {g.get('text') or g.get('value') or ''}" for g in cut["graphics"] if g["type"] != "caption"], notes=notes)
+    report = dict(rhythm=cut["rhythm"], chapters=[f"{wd.clock(c['t'])} {c['title']}" for c in cut["chapters"]], visuals=[f"{g.get('visual', '-')}: {wd.clock(g['t0'])} {g['type']} {g.get('text') or g.get('value') or ''}" for g in cut["graphics"] if g["type"] != "caption"], **({"slates": [f"{wd.clock(s['t0'])} {s['type']} {s['text']}" for s in sorted(cut["slates"], key=lambda s: s["t0"])]} if cut["slates"] else {}), notes=notes)
     if dry_run: return json.dumps(dict(status="checked", **report), ensure_ascii=False)
     pid = pid or uuid.uuid4().hex[:8]; d = env.PROJECTS / pid; d.mkdir(parents=True, exist_ok=True)
     (d / "meta.json").write_text(json.dumps(dict(source=str(paths[1]), clips=[str(p) for p in paths.values()], duration=round(cut["length"], 2), width=wd.W, height=wd.H, removed_pause_s=0, words=0)))
@@ -245,9 +264,10 @@ def load(server, pid):
 
 def moments(cut, most=30):
     """The seconds worth looking at: every graphic when it is complete, every cutaway, then the longest pictures."""
-    t = [(min(g["t1"] - .35, g["t0"] + max([1.0, *(a + .5 for a in g.get("at", []))])), g["type"]) for g in cut["graphics"] if g["type"] != "caption"]
+    t = [(min(g["t1"] - .35, g["t0"] + max([1.0, *(a + .5 for a in g.get("at", []))])), g["type"]) for g in cut["graphics"] if g["type"] != "caption"] + [(max(s["t0"] + .6, s["t1"] - .5), s["type"]) for s in cut.get("slates") or []]
     for p in sorted(cut["pics"], key=lambda p: (p["kind"] != "cutaway", p["t0"] > 1, p["t0"] - p["t1"])):
         x = (p["t0"] + p["t1"]) / 2
+        if any(s["t0"] < x < s["t1"] for s in cut.get("slates") or []): continue
         if all(abs(x - a) > .8 for a, _ in t): t.append((x, p["kind"]))
     if len(t) > most: head, rest = t[:most * 2 // 3], t[most * 2 // 3:]; t = head + [rest[i] for i in np.linspace(0, len(rest) - 1, most - len(head)).astype(int)]
     return sorted((round(max(0, min(a, cut["length"] - .05)), 2), k) for a, k in t)
@@ -301,19 +321,27 @@ def register(server):
     def cut_wide(template: str | None = None, clips: list[str] | None = None, sections: list[dict] | None = None, hook: str | None = None, visuals: list[dict] | None = None,
                  title: dict | None = None, captions: str | None = None, song: str | None = None, song_hit: float | None = None, language: str | None = None, accent: str | None = None,
                  shots: list[dict] | None = None, feeling: str | None = None, opening: str | None = None, ending: str | None = None,
-                 project_id: str | None = None, change_visuals: dict | None = None, dry_run: bool = False):
+                 slates: list[dict] | None = None, logo: str | None = None, project_id: str | None = None, change_visuals: dict | None = None, dry_run: bool = False):
         """Cut a horizontal 1920x1080 video. You choose the story; pauses, fillers, zooms, framing, chapters and sound follow.
-        template: wide-travel, wide-talk, wide-makeup or wide-story. clips: the same list, in the same order, as in find_story.
+        template: wide-travel, wide-talk, wide-makeup, wide-story or kids-pop. clips: the same list, in the same order, as in find_story.
         Talking video: sections, in order: {"title": "The mistake", "lines": "4-9, 12", "why": "answers what went wrong"}. hook: lines heard first, such as "41".
         visuals: {"line": 7, "word": "export", "type": "word", "text": "EXPORT"}; word = the exact moment inside the line, optional. types: word (1 to 3 words
         beside the face), stat (value "42%", text), list (text, items [{"text", "line"}]), quote (text, note), product (text, note = shade or price), step (number, text),
         lower (text = name, note = job), place (text), cutaway (file, start, focus, zoom). All take for (seconds) and side (left, right).
         title: {"text", "note"}. captions: full or none; a subtitles file is always written. song plays low under the voice.
         Film without talking: shots, feeling, opening and ending exactly as in cut_journey (from find_shots), with template wide-travel.
-        accent: brand colour. To change something later pass project_id and ONLY what changes; change_visuals = {"remove": [3], "change": {"5": {"text": "..."}}, "add": [...]}.
+        Kids and parenting videos (kids-pop): call kids_pop_guide first, then give slates instead of visuals; logo = an image for the opening and closing; song "none" = no music.
+        accent: brand colour. To change something later pass project_id and ONLY what changes; change_visuals (in kids-pop: for the slates) = {"remove": [3], "change": {"5": {"text": "..."}}, "add": [...]}.
         Then call review_wide. May return a pending task_id."""
-        new = dict(zip(FIELDS, (template, clips, language, sections, hook, visuals, title, captions, song, song_hit, shots, feeling, opening, ending, accent)))
+        new = dict(zip(FIELDS, (template, clips, language, sections, hook, visuals, title, captions, song, song_hit, shots, feeling, opening, ending, accent, slates, logo)))
         return server._bounded("cutting the wide video", build, server, project_id, new, change_visuals, dry_run)
+
+    @server.mcp.tool()
+    def kids_pop_guide(search: str | None = None):
+        """For kids, parenting and hospital videos with template kids-pop: how to edit in this style, every kind of cartoon slate, and the
+        names of the 208 characters. search = words such as "soap hand" to find only matching characters. Call before cut_wide."""
+        if search: return json.dumps(dict(characters=kids.characters(search), next="Nothing fits? Say so and ask. Never use a picture that means something else."), ensure_ascii=False)
+        return [json.dumps(dict(guide=(kids.HOME / "STYLE_GUIDE.md").read_text(encoding="utf-8"), slates=kids.FIELDS, characters=kids.characters()), ensure_ascii=False), server.Image(data=(kids.HOME / "pictures" / "slates.jpg").read_bytes(), format="jpeg")]
 
     @server.mcp.tool()
     def review_wide(project_id: str, findings: list[dict] | None = None, times: list[float] | None = None):

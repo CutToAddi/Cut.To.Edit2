@@ -45,7 +45,7 @@ INSTRUCTIONS = (
     "After storyboard use apply_style or correct_style in dry-run mode, then commit with expected_version only for a passing trial. "
     "Run check_style and redraw the storyboard after changes. A caption check does not approve the whole video. "
     "If the user asks how to install, connect or use it, call how_to_use. For a link use clone_reel. "
-    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. For a trip, a day out or a recap made of clips use find_shots, cut_journey, review_reaction. For horizontal 16:9, YouTube or any video longer than about 3 minutes (talking head, makeup, travel, essay, vlog) use find_story, cut_wide, review_wide, render_wide. It is one way of thinking: read 'The brain' in the playbook, pick the kind of video yourself and never ask the user to. Make the editing choices yourself: the user may not know editing. "
+    "For gaming, couples, friends, fails or other reaction footage without a reference use find_reactions, cut_reaction, review_reaction. For a trip, a day out or a recap made of clips use find_shots, cut_journey, review_reaction. For horizontal 16:9, YouTube or any video longer than about 3 minutes (talking head, makeup, travel, essay, vlog) use find_story, cut_wide, review_wide, render_wide (kids and parenting: kids_pop_guide, template kids-pop). It is one way of thinking: read 'The brain' in the playbook, pick the kind of video yourself and never ask the user to. Make the editing choices yourself: the user may not know editing. "
     "For two local files use auto_edit unless the user wants the guided workflow or analysis only.")
 mcp = MCPServer(name="cut-to-edit", instructions=INSTRUCTIONS)
 _register_tool = mcp.tool
@@ -205,7 +205,7 @@ def _templates():
     for base in (env.PKG / "templates", env.USER_TEMPLATES):
         if base.is_dir():
             for f in sorted(base.glob("*/template.json"), key=lambda p: (p.parent.name == "gaming-memes", p)):
-                if base == env.USER_TEMPLATES and f.parent.name == "gaming-memes" and "gaming-memes" in out:
+                if base == env.USER_TEMPLATES and f.parent.name in ("gaming-memes", "kids-pop") and f.parent.name in out:
                     continue  # A legacy manual install must not shadow the bundled helper.
                 try: t = json.loads(f.read_text(encoding="utf-8")); t["_dir"] = str(f.parent); out[t["id"]] = t
                 except Exception: pass

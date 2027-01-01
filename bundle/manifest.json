@@ -33,6 +33,10 @@
       "description": "Cut a horizontal 16:9 or long-form video: hook, parts, graphics, b-roll and chapters"
     },
     {
+      "name": "kids_pop_guide",
+      "description": "How to edit in the Kids Pop style, its cartoon slates and 208 characters"
+    },
+    {
       "name": "review_wide",
       "description": "Look at the finished pictures of a horizontal cut and fix weak moments before showing it"
     },

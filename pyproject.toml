@@ -30,6 +30,7 @@ packages = ["cuttoedit", "cuttoedit.engine"]
 
 [tool.setuptools.package-data]
 cuttoedit = ["playbook.md", "example_plan.json", "templates/*/*.json", "templates/*/*.jpg", "presets.json", "reaction_examples.json", "comedy.json", "journey.json", "wide.json",
+    "templates/kids-pop/*.md", "templates/kids-pop/art/*", "templates/kids-pop/art_source/*", "templates/kids-pop/fonts/*", "templates/kids-pop/music/*", "templates/kids-pop/pictures/*",
     "templates/gaming-memes/*.py", "templates/gaming-memes/*.md",
     "templates/gaming-memes/music/*.json", "templates/gaming-memes/music/*.mp3",
     "templates/gaming-memes/sounds/*.wav", "templates/gaming-memes/sounds/extra/*.wav",
