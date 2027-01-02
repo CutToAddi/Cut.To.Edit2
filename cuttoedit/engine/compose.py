@@ -8,8 +8,10 @@ then whip-blur transitions, punch-in zooms, and an audio mix of voice + SFX."""
 from cuttoedit.env import FACE_MODEL as _FACE, FACE_URL as _FACE_URL, ffmpeg as _ff, duration as _dur, HOME as _HOME, PARAKEET_DIR as _PK, SEG_MODEL as _SEG, SFX as _SFXDIR, sfx_path, chrome as _chrome
 FF = _ff()
 from cuttoedit.engine.layers import Compositor
+from cuttoedit.engine.graphics import Graphics
 from cuttoedit.engine.effects import MIX_DUR, REGISTRY, Visibility, schedule
 import sys, json, subprocess, numpy as np, cv2, os
+from concurrent.futures import ThreadPoolExecutor
 from playwright.sync_api import sync_playwright
 from ai_edge_litert.interpreter import Interpreter
 
@@ -89,20 +91,28 @@ def vignette_map(h, w):
         _VIG[key] = m[..., None]
     return _VIG[key]
 
+_ROWS = ThreadPoolExecutor(4)
 def grade(bgr):
-    f = bgr.astype(np.float32) / 255.
+    """Every pixel is graded by itself, so the frame is worked out in bands on several cores."""
     lk = look_now()
-    if lk in MIXER_LOOKS: return look_mixer(f, lk, _LOOK_T[1])
+    if lk in MIXER_LOOKS: return look_mixer(bgr.astype(np.float32) / 255., lk, _LOOK_T[1])
     con, sat, gains, lift, tint = LOOKS.get(lk, LOOKS["warm"])
-    f = f * (1 - abs(lift) * 2) + max(lift, 0)
-    if lift < 0: f = np.clip(f + lift, 0, 1)
-    f = np.clip((f - .5) * con + .5, 0, 1)
-    lum0 = f.mean(2, keepdims=True); sh = np.clip(1 - lum0 * 1.6, 0, 1)
-    f = f + sh * np.array(tint, np.float32)
-    f = f * np.array(gains, np.float32)
-    lum = f.mean(2, keepdims=True); f = lum + (f - lum) * sat
-    if (plan.get("vignette") or {}).get("shape") != "tunnel": f = f * vignette_map(*f.shape[:2])
-    return np.clip(f, 0, 1)
+    h, w = bgr.shape[:2]; out = np.empty((h, w, 3), np.float32)
+    vig = vignette_map(h, w) if (plan.get("vignette") or {}).get("shape") != "tunnel" else None
+    def band(y0, y1):
+        f = bgr[y0:y1].astype(np.float32) / 255.
+        f = f * (1 - abs(lift) * 2) + max(lift, 0)
+        if lift < 0: f = np.clip(f + lift, 0, 1)
+        f = np.clip((f - .5) * con + .5, 0, 1)
+        lum0 = f.mean(2, keepdims=True); sh = np.clip(1 - lum0 * 1.6, 0, 1)
+        f = f + sh * np.array(tint, np.float32)
+        f = f * np.array(gains, np.float32)
+        lum = f.mean(2, keepdims=True); f = lum + (f - lum) * sat
+        if vig is not None: f = f * vig[y0:y1]
+        out[y0:y1] = np.clip(f, 0, 1)
+    edges = [h * i // 8 for i in range(9)]
+    list(_ROWS.map(band, edges, edges[1:]))
+    return out
 
 _PAPER = {}
 def paper_canvas(h, w):
@@ -743,13 +753,7 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
         plan["cut_times"] = sorted({round(float(x), 3) for x in [tr["t"] for tr in plan.get("transitions", [])] + boundaries()
                                     + [sg["t0"] for sg in plan.get("look_segments", [])] if x > 0})
     pg.evaluate("p=>{window.PLAN=p}", plan)
-    def layer(t, name):
-        pg.evaluate("([t,l])=>window.render(window.PLAN,t,l)", [t, name])
-        png = pg.screenshot(omit_background=True, type="png")
-        a = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED).astype(np.float32) / 255.
-        if a.ndim == 2: a = cv2.cvtColor(a, cv2.COLOR_GRAY2BGR)
-        if a.shape[2] == 3: return a, np.ones(a.shape[:2] + (1,), np.float32)
-        return a[..., :3], a[..., 3:4]
+    layer = Graphics(pg)
     transition_checks = []
     frame_ids = [int(round(x * FPS)) for x in STILLS] if STILLS else range(start_f, end_f); si = 0
     CAD = float(plan.get("cadence_fps") or 0); last_key = None; last_bytes = None   # 18 fps "digicam" feel
@@ -796,6 +800,7 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
                     b_, g_, r_ = cv2.cvtColor(np.uint8([[[hh, min(255, ss), vv]]]), cv2.COLOR_HSV2BGR)[0, 0]
                     _FD["wardrobe"] = f"#{int(r_):02x}{int(g_):02x}{int(b_):02x}"
                     pg.evaluate("c=>{window.PLAN.caption_accent=c;window.PLAN.theme=Object.assign(window.PLAN.theme||{},{podAccent:c})}", _FD["wardrobe"])
+                    layer.forget()
         if MASK_JS:
             gm = cv2.resize(mk[..., 0], (54, 96), interpolation=cv2.INTER_AREA)
             pg.evaluate("([m,f])=>{window.MASK=m;window.FACE=f}", [np.round(gm, 2).tolist(), face_box(fr, fi)])
@@ -836,7 +841,7 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
             g = photo_card(g, t); mk = np.zeros_like(mk); bgd = subj = g          # paper collage: no room dimming
         else:
             bgd = background(g, mk); subj = subject_grade(g)
-        comp = bgd * (1 - ba) + bc * ba
+        comp = bgd if ba is None else bgd * (1 - ba) + bc * ba
         if shr is not None and _WIN:                          # speaker window sits ON the graphics
             comp = comp * (1 - _WIN['sh']) ; comp = comp * (1 - _WIN['m']) + _WIN['c'] * _WIN['m']
         comp = comp * (1 - mk) + subj * mk                    # person stays in front of 'back' graphics
@@ -859,7 +864,7 @@ with layer_context as compositor, (nullcontext() if REUSE else sync_playwright()
                 pg.screenshot(path=os.path.join(out, f"ink_{si:02d}.png"), omit_background=True)
             finally:
                 isolate.evaluate("node => node.remove()")
-        comp = comp * (1 - fa) + fc * fa
+        if fa is not None: comp = comp * (1 - fa) + fc * fa
         if (plan.get("vignette") or {}).get("shape") == "tunnel" and not in_card:
             comp = comp * vignette_map(*comp.shape[:2])
         comp = motion_blur(comp, whip_strength(t))

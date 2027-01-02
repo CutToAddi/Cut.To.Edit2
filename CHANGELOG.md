@@ -6,6 +6,7 @@
   links and quoted words are removed, and nothing is sent. 97 MCP tools.
 - A bug report form on GitHub.
 - The tests now run on Windows, macOS and Linux before every release.
+- Faster final videos, with the same picture: graphics that did not change since the last frame are reused, and colour grading uses several cores.
 
 ## 2.12.1 (2027-01-01): Safe updates on Windows
 
